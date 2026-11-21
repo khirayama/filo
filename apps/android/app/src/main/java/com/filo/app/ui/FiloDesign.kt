@@ -172,6 +172,12 @@ val DarkFiloColors = FiloColors(
 
 private val LocalFiloColors = staticCompositionLocalOf { LightFiloColors }
 
+/**
+ * Whether the window is wide enough (1024dp) for the sidebar layout, as the
+ * web's desktop query and iOS `filoIsDesktop`. Set once at the app root.
+ */
+val LocalFiloIsDesktop = staticCompositionLocalOf { false }
+
 object Filo {
     val colors: FiloColors
         @Composable @ReadOnlyComposable get() = LocalFiloColors.current
@@ -182,7 +188,9 @@ object Filo {
     val ControlHeight = 36.dp
     val ControlHeightSm = 28.dp
     val HeaderHeight = 52.dp
+    val DesktopHeaderHeight = 56.dp
     val Gutter = 16.dp
+    val DesktopGutter = 24.dp
     // Touch screens get the web's `pointer: coarse` minimum for icon buttons.
     val TouchTarget = 40.dp
 }
@@ -267,13 +275,16 @@ fun FiloHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = Filo.colors
+    val isDesktop = LocalFiloIsDesktop.current
+    val gutter = if (isDesktop) Filo.DesktopGutter else Filo.Gutter
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(Filo.HeaderHeight)
+            .height(if (isDesktop) Filo.DesktopHeaderHeight else Filo.HeaderHeight)
             .background(colors.bg)
             .bottomBorder(colors.mutedBorder)
-            .padding(start = if (lead == HeaderLead.None) Filo.Gutter else 8.dp, end = 8.dp),
+            // Icon buttons carry their own inset, so they end near the gutter.
+            .padding(start = if (lead == HeaderLead.None) gutter else gutter - 8.dp, end = gutter - 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (lead) {
@@ -939,8 +950,12 @@ fun FiloBrand(
     }
 }
 
-/** Standard page padding (web `.fl-page`). */
-val PagePadding = PaddingValues(start = Filo.Gutter, end = Filo.Gutter, top = 24.dp, bottom = 64.dp)
+/** Standard page padding (web `.fl-page`), with the wider gutter on desktop widths. */
+val PagePadding: PaddingValues
+    @Composable @ReadOnlyComposable get() {
+        val gutter = if (LocalFiloIsDesktop.current) Filo.DesktopGutter else Filo.Gutter
+        return PaddingValues(start = gutter, end = gutter, top = 24.dp, bottom = 64.dp)
+    }
 
 fun parseTagColor(color: String): Color? =
     runCatching { Color(android.graphics.Color.parseColor(color)) }.getOrNull()

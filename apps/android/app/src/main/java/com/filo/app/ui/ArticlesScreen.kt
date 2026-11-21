@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -322,8 +323,14 @@ fun ArticlesScreen(
                 onLead = { onOpenMenu?.invoke() },
             ) {
                 if (readingListOnly) {
-                    FiloIconButton(FiloIconName.BookOpen, tr("閲覧開始"), { onStartReading(false) }, enabled = canStartReading)
-                    FiloIconButton(FiloIconName.Play, tr("読み上げ開始"), { onStartReading(true) }, enabled = canStartReading)
+                    if (LocalFiloIsDesktop.current) {
+                        FiloButton(tr("閲覧開始"), { onStartReading(false) }, small = true, icon = FiloIconName.BookOpen, enabled = canStartReading)
+                        FiloButton(tr("読み上げ開始"), { onStartReading(true) }, kind = ButtonKind.Primary, small = true, icon = FiloIconName.Play, enabled = canStartReading)
+                        Spacer(Modifier.width(4.dp))
+                    } else {
+                        FiloIconButton(FiloIconName.BookOpen, tr("閲覧開始"), { onStartReading(false) }, enabled = canStartReading)
+                        FiloIconButton(FiloIconName.Play, tr("読み上げ開始"), { onStartReading(true) }, enabled = canStartReading)
+                    }
                     FiloIconButton(FiloIconName.Trash, tr("既読記事を削除"), { showRemoveReadArticles = true })
                 }
                 if (!bookmarkedOnly && !readingListOnly) {

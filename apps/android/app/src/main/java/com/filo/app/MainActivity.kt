@@ -37,13 +37,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -740,34 +741,36 @@ private fun RssNavigation(
                     }
                 }
             }
-            if (isDesktop) {
-                val sidebarBorder = Filo.colors.mutedBorder
-                Row(Modifier.fillMaxSize()) {
-                    Box(
-                        Modifier
-                            .width(280.dp)
-                            .fillMaxSize()
-                            .background(Filo.colors.sidebar)
-                            .drawBehind {
-                                drawRect(
-                                    sidebarBorder,
-                                    topLeft = Offset(size.width - 1.dp.toPx(), 0f),
-                                    size = size.copy(width = 1.dp.toPx()),
-                                )
-                            }
-                            .padding(12.dp),
-                    ) { sidebar(null) }
-                    Box(Modifier.weight(1f)) { navContent() }
+            CompositionLocalProvider(com.filo.app.ui.LocalFiloIsDesktop provides isDesktop) {
+                if (isDesktop) {
+                    val sidebarBorder = Filo.colors.mutedBorder
+                    Row(Modifier.fillMaxSize()) {
+                        Box(
+                            Modifier
+                                .width(280.dp)
+                                .fillMaxSize()
+                                .background(Filo.colors.sidebar)
+                                .drawBehind {
+                                    drawRect(
+                                        sidebarBorder,
+                                        topLeft = Offset(size.width - 1.dp.toPx(), 0f),
+                                        size = size.copy(width = 1.dp.toPx()),
+                                    )
+                                }
+                                .padding(12.dp),
+                        ) { sidebar(null) }
+                        Box(Modifier.weight(1f)) { navContent() }
+                    }
+                } else {
+                    FiloDrawer(
+                        open = drawerOpen && !isReadingBrowser,
+                        onOpenChange = { drawerOpen = it },
+                        // Only the screens that show the menu button open by drag.
+                        gesturesEnabled = currentRoute in setOf("articles", "subscriptions", "tags", "status", "settings"),
+                        drawerContent = { sidebar { drawerOpen = false } },
+                        content = navContent,
+                    )
                 }
-            } else {
-                FiloDrawer(
-                    open = drawerOpen && !isReadingBrowser,
-                    onOpenChange = { drawerOpen = it },
-                    // Only the screens that show the menu button open by drag.
-                    gesturesEnabled = currentRoute in setOf("articles", "subscriptions", "tags", "status", "settings"),
-                    drawerContent = { sidebar { drawerOpen = false } },
-                    content = navContent,
-                )
             }
         }
         if (readingPlayer.isPlaying && !isReadingBrowser) {

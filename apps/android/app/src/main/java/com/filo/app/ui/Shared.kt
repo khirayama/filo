@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,7 +81,7 @@ fun ArticleRow(
     val translatedTitle = translations?.titleFor(article.id)
     val isTranslated = translatedTitle != null
     val displayTitle = if (showOriginal) article.title else translatedTitle ?: article.title
-    val isDesktop = LocalConfiguration.current.screenWidthDp >= 1024
+    val isDesktop = LocalFiloIsDesktop.current
     val hoverInteractionSource = remember { MutableInteractionSource() }
     val isHovered by hoverInteractionSource.collectIsHoveredAsState()
     val isRead = article.userState.isRead

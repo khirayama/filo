@@ -3,15 +3,19 @@ package com.filo.app.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -227,7 +231,7 @@ fun SettingsScreen(
                     }
                     SettingDivider()
                 }
-                SettingRow(tr("原文のまま読む言語")) {
+                SettingRow(tr("原文のまま読む言語"), stacked = true) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SupportedLanguages.forEach { code ->
                             val checked = current.readableLanguages.contains(code)
@@ -284,19 +288,37 @@ fun SettingsScreen(
             }
 
             SettingSection(tr("危険な操作"), danger = true) {
-                SettingBlock {
+                val warning: @Composable (Modifier) -> Unit = { textModifier ->
                     Text(
                         tr("アカウントを削除すると購読・タグ・記事の状態がすべて削除され、再ログインしても復元されません。"),
                         fontSize = 13.sp,
                         lineHeight = 21.sp,
                         color = Filo.colors.muted,
+                        modifier = textModifier,
                     )
-                    FiloButton(
-                        tr("アカウント削除"),
-                        { showDeleteConfirm = true },
-                        kind = ButtonKind.Danger,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                }
+                if (LocalFiloIsDesktop.current) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        warning(Modifier.weight(1f))
+                        FiloButton(tr("アカウント削除"), { showDeleteConfirm = true }, kind = ButtonKind.Danger)
+                    }
+                } else {
+                    SettingBlock {
+                        warning(Modifier)
+                        FiloButton(
+                            tr("アカウント削除"),
+                            { showDeleteConfirm = true },
+                            kind = ButtonKind.Danger,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -335,22 +357,26 @@ private fun SettingSection(title: String, danger: Boolean = false, content: @Com
 @Composable
 private fun SettingDivider() = FiloDivider()
 
-// `inline` keeps the control beside the label (switches, small buttons); other
-// rows stack the control under the label, as on narrow web screens.
+// `inline` keeps the control beside the label (switches, small buttons). Other
+// rows stack the control under the label on phones and sit beside it on
+// desktop widths (iOS `FiloCardRow(stacked: !isDesktop)`); `stacked` rows
+// (chips) always stack.
 @Composable
 private fun SettingRow(
     label: String,
     hint: String? = null,
     inline: Boolean = false,
+    stacked: Boolean = false,
     control: @Composable () -> Unit,
 ) {
+    val besideLabel = inline || (!stacked && LocalFiloIsDesktop.current)
     val text: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, fontSize = 14.sp, color = Filo.colors.text)
             if (hint != null) Text(hint, fontSize = 12.sp, lineHeight = 18.sp, color = Filo.colors.muted)
         }
     }
-    if (inline) {
+    if (besideLabel) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -360,7 +386,12 @@ private fun SettingRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) { text() }
-            control()
+            if (inline) {
+                control()
+            } else {
+                // A select beside its label keeps the web's 200px minimum.
+                Box(Modifier.widthIn(min = 200.dp).width(IntrinsicSize.Max)) { control() }
+            }
         }
     } else {
         Column(

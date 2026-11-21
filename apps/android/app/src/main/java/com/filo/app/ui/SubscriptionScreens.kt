@@ -144,8 +144,14 @@ fun SubscriptionsScreen(
             lead = if (onOpenMenu != null) HeaderLead.Menu else HeaderLead.None,
             onLead = { onOpenMenu?.invoke() },
         ) {
-            FiloIconButton(FiloIconName.Tag, tr("タグ管理"), onOpenTags)
-            FiloIconButton(FiloIconName.Plus, tr("フィードを追加"), onOpenAddFeed)
+            if (LocalFiloIsDesktop.current) {
+                FiloButton(tr("タグ管理"), onOpenTags, small = true, icon = FiloIconName.Tag)
+                FiloButton(tr("フィードを追加"), onOpenAddFeed, kind = ButtonKind.Primary, small = true, icon = FiloIconName.Plus)
+                Spacer(Modifier.width(8.dp))
+            } else {
+                FiloIconButton(FiloIconName.Tag, tr("タグ管理"), onOpenTags)
+                FiloIconButton(FiloIconName.Plus, tr("フィードを追加"), onOpenAddFeed)
+            }
         }
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PagePadding) {
             errorMessage?.let { message ->

@@ -239,18 +239,21 @@ private fun StatGrid(status: StatusOverview) {
         Row(Modifier.fillMaxWidth()) {
             Stat(tr("購読"), "${status.feeds.total}", Modifier.weight(1f))
             Stat(tr("記事"), NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(status.articleTotal), Modifier.weight(1f))
-            Stat(tr("最終取得"), status.feeds.lastFetchedAt?.let(::compactRelativeTime) ?: "—", Modifier.weight(1f))
+            // Desktop widths have room for the full relative time (web and iOS).
+            val lastFetched = status.feeds.lastFetchedAt?.let { if (LocalFiloIsDesktop.current) relativeTime(it) else compactRelativeTime(it) }
+            Stat(tr("最終取得"), lastFetched ?: "—", Modifier.weight(1f))
         }
     }
 }
 
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier) {
-    Column(modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val isDesktop = LocalFiloIsDesktop.current
+    Column(modifier.padding(if (isDesktop) 16.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, fontSize = 12.sp, color = Filo.colors.muted)
         Text(
             value,
-            fontSize = 15.sp,
+            fontSize = if (isDesktop) 20.sp else 15.sp,
             fontWeight = FontWeight.Bold,
             color = Filo.colors.text,
             maxLines = 1,
