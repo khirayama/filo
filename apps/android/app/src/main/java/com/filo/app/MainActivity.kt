@@ -43,6 +43,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -91,11 +92,13 @@ import com.filo.app.ui.tr
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private var sharedUrl by mutableStateOf<String?>(null)
+    // URLs shared one after another wait their turn instead of replacing the
+    // one on screen; adding or cancelling moves on to the next (iOS `SharedURLInbox`).
+    private val sharedUrls = mutableStateListOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sharedUrl = extractSharedUrl(intent)
+        receiveSharedUrl(intent)
         LanguagePreference.load(this)
         ThemePreference.load(this)
         enableEdgeToEdge()
@@ -108,7 +111,10 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = Filo.colors.bg,
                 ) {
-                    AuthRoot(sharedUrl = sharedUrl, onSharedUrlConsumed = { sharedUrl = null })
+                    AuthRoot(
+                        sharedUrl = sharedUrls.firstOrNull(),
+                        onSharedUrlConsumed = { if (sharedUrls.isNotEmpty()) sharedUrls.removeAt(0) },
+                    )
                 }
             }
         }
@@ -117,7 +123,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        sharedUrl = extractSharedUrl(intent)
+        receiveSharedUrl(intent)
+    }
+
+    private fun receiveSharedUrl(intent: Intent?) {
+        val url = extractSharedUrl(intent) ?: return
+        if (url !in sharedUrls) sharedUrls.add(url)
     }
 
     private fun extractSharedUrl(intent: Intent?): String? {
