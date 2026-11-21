@@ -742,13 +742,17 @@ private fun TagEditor(
     onSave: () -> Unit,
 ) {
     val colors = Filo.colors
+    var isPickingColor by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FiloTextField(name, onNameChange, placeholder = tr("タグ名"), modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The swatch opens the picker, like the web's color input and iOS `ColorPicker`.
             Box(
                 modifier = Modifier
                     .size(Filo.ControlHeight)
+                    .clip(RoundedCornerShape(Filo.Radius))
                     .border(1.dp, colors.border, RoundedCornerShape(Filo.Radius))
+                    .clickable(onClickLabel = tr("色")) { isPickingColor = true }
                     .padding(8.dp),
                 contentAlignment = Alignment.Center,
             ) { TagDot(color.ifBlank { null }, size = 18.dp) }
@@ -759,5 +763,15 @@ private fun TagEditor(
             FiloButton(tr("キャンセル"), onCancel)
             FiloButton(tr("保存"), onSave, kind = ButtonKind.Primary, enabled = name.isNotBlank())
         }
+    }
+    if (isPickingColor) {
+        FiloColorPickerDialog(
+            initial = color.ifBlank { null },
+            onDismiss = { isPickingColor = false },
+            onPick = {
+                onColorChange(it)
+                isPickingColor = false
+            },
+        )
     }
 }

@@ -539,6 +539,14 @@ object AppStrings {
         "es" to mapOf("他の音声が使われているため、読み上げを開始できませんでした。" to "No se pudo empezar a leer porque hay otro audio en uso.", "モバイル回線では翻訳モデルをダウンロードしないため、原文で読み上げています。" to "Los modelos de traducción no se descargan con datos móviles; se está leyendo el texto original.", "フィードを更新" to "Actualizar feeds", "%d件のフィードを更新しました。" to "%d feeds actualizados.", "フィードを更新しました。" to "Feed actualizado.", "翻訳を利用できないため原文で読み上げています。" to "La traducción no está disponible; se está leyendo el texto original."),
     )
 
+    // Wording follows apps/web/src/lib/messages.ts.
+    private val parityTranslations = mapOf(
+        "en" to mapOf("色" to "Color"),
+        "zh" to mapOf("色" to "颜色"),
+        "ko" to mapOf("色" to "색상"),
+        "es" to mapOf("色" to "Color"),
+    )
+
     // Wording follows apps/web/src/lib/messages.ts (USABILITY_MESSAGES).
     private val usabilityTranslations = mapOf(
         "en" to mapOf("「%s」の記事をすべて既読にしますか？" to "Mark all articles in \"%s\" as read?", "すべて" to "All", "既読の記事はありません。" to "No read articles.", "未読の記事はありません。" to "No unread articles.", "ブックマークした記事はありません。" to "No bookmarked articles.", "絞り込みを解除" to "Clear filter", "表示設定（絞り込み中）" to "Display settings (filtered)", "%d件のフィードを取得できませんでした。処理ステータスで確認できます。" to "%d feeds could not be fetched. See Status for details.", "更新を再開" to "Resume updates", "記事を見る" to "View articles", "%d件の既読記事を削除しました。" to "Removed %d read articles.", "削除できる既読記事はありません。" to "There are no read articles to remove.", "取得対象のフィードがありません。" to "There are no feeds to fetch."),
@@ -558,6 +566,7 @@ object AppStrings {
             ?: designTranslations[language]?.get(source)
             ?: readingTranslations[language]?.get(source)
             ?: usabilityTranslations[language]?.get(source)
+            ?: parityTranslations[language]?.get(source)
         if (localized != null) return localized
 
         // Japanese source strings are already the Japanese UI. Do not replace
