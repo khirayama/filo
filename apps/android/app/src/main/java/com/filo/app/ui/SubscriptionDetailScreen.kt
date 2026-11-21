@@ -115,6 +115,7 @@ fun SubscriptionDetailScreen(
     var showUnsubscribe by remember { mutableStateOf(false) }
     var showMarkAllConfirm by remember { mutableStateOf(false) }
     var showFeedUrl by remember { mutableStateOf(false) }
+    var articleToOpenInBrowser by remember { mutableStateOf<ArticleListItem?>(null) }
     var subscriptionActionsMenuOpen by remember { mutableStateOf(false) }
     var showShortcutHelp by remember { mutableStateOf(false) }
     var selectedArticleIndex by remember { mutableStateOf<Int?>(null) }
@@ -576,6 +577,9 @@ fun SubscriptionDetailScreen(
                                         onOpenArticle(article)
                                     }
                                 },
+                                onLongPress = if (safeHttpUrl(article.canonicalUrl) != null) {
+                                    { articleToOpenInBrowser = article }
+                                } else null,
                                 onToggleRead = { patchState(article, isRead = !article.userState.isRead) },
                                 onToggleReadingList = { patchState(article, inReadingList = !article.userState.inReadingList) },
                                 onToggleBookmark = { patchState(article, isBookmarked = !article.userState.isBookmarked) },
@@ -655,6 +659,19 @@ fun SubscriptionDetailScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+
+    articleToOpenInBrowser?.let { article ->
+        FiloConfirmDialog(
+            title = tr("ブラウザで開く"),
+            message = article.title,
+            confirmLabel = tr("開く"),
+            onConfirm = {
+                openExternalUrl(context, article.canonicalUrl)
+                articleToOpenInBrowser = null
+            },
+            onDismiss = { articleToOpenInBrowser = null },
+        )
     }
 
     if (showFeedUrl) {
