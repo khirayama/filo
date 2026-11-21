@@ -1,4 +1,5 @@
 import AVFoundation
+import MediaPlayer
 import NaturalLanguage
 import SwiftUI
 import Translation
@@ -97,6 +98,8 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
     private var playbackArticleId: Int? = nil
     private var playbackArticleTitle: String? = nil
     private var playbackKind = ReadingCaptureKind.page
+    private var nowPlayingShown = false
+    private var remoteCommandsRegistered = false
     @Published private(set) var currentPageUrl: String?
     private var pageTitle: String?
     private var sessionPageUrl: String?
@@ -125,6 +128,71 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
     override init() {
         super.init()
         synthesizer.delegate = self
+        observeAudioSession()
+    }
+
+    // Like a media player (Android: audio focus and "becoming noisy"), another
+    // app's audio or a call pauses speech, and so do unplugged headphones.
+    private func observeAudioSession() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+            Task { @MainActor in if self?.isPlaying == true { self?.pause() } }
+        }
+        center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
+            Task { @MainActor in if self?.isPlaying == true { self?.pause() } }
+        }
+    }
+
+    // Like Android's media notification, the lock screen and Control Center
+    // show the reading once it starts, keep it while paused, and clear it when
+    // the reading finishes or moves to another page. Opening the screen alone
+    // shows nothing.
+    private func updateNowPlaying() {
+        guard isPlaying || nowPlayingShown, let item = currentItem else { return }
+        nowPlayingShown = true
+        registerRemoteCommands()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
+            MPMediaItemPropertyTitle: playbackArticleTitle ?? item.article.title,
+            MPMediaItemPropertyArtist: "Filo",
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+        ]
+    }
+
+    private func dismissNowPlaying() {
+        guard nowPlayingShown else { return }
+        nowPlayingShown = false
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    // Play/pause from the lock screen, Control Center and headphones does what
+    // the header button does.
+    private func registerRemoteCommands() {
+        guard !remoteCommandsRegistered else { return }
+        remoteCommandsRegistered = true
+        let commands = MPRemoteCommandCenter.shared()
+        commands.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.isPlaying || self.isPreparing { self.pause() } else { self.play() }
+            }
+            return .success
+        }
+        commands.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in if self?.isPlaying == false { self?.play() } }
+            return .success
+        }
+        commands.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.pause() }
+            return .success
+        }
+        for command in [commands.nextTrackCommand, commands.previousTrackCommand, commands.skipForwardCommand, commands.skipBackwardCommand, commands.changePlaybackPositionCommand] {
+            command.isEnabled = false
+        }
     }
 
     // The playback session is held only while speaking, so opening the app or
@@ -146,6 +214,7 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
         startSession += 1
         let session = startSession
         pause()
+        dismissNowPlaying()
         errorMessage = nil
         startingAutoplay = autoplay
         removedReadingListArticleIds = []
@@ -372,6 +441,7 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
         currentUtterance = nil
         if isPlaying { setAudioSessionActive(false) }
         isPlaying = false
+        updateNowPlaying()
     }
 
     func select(articleId: Int) {
@@ -379,6 +449,7 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
             if nextIndex == index, currentPageUrl.map(pageKey) == sessionPageUrl { return }
             markArticleRead(currentPageArticleId)
             pause()
+            dismissNowPlaying()
             index = nextIndex
             resetPage()
             return
@@ -386,6 +457,7 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
         guard let nextIndex = readingListItems.firstIndex(where: { $0.articleId == articleId }) else { return }
         markArticleRead(currentPageArticleId)
         pause()
+        dismissNowPlaying()
         items = readingListItems
         index = nextIndex
         resetPage()
@@ -538,6 +610,7 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
             ?? AVSpeechSynthesisVoice(language: language)
         currentUtterance = ObjectIdentifier(utterance)
         synthesizer.speak(utterance)
+        updateNowPlaying()
     }
 
     private func finishedChunk(_ utterance: ObjectIdentifier) {
@@ -550,6 +623,7 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
         isPlaying = false
         currentUtterance = nil
         setAudioSessionActive(false)
+        dismissNowPlaying()
         markArticleRead(playbackArticleId)
     }
 
