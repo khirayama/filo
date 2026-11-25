@@ -20,4 +20,8 @@ the API and Web URLs before building.
 
 - `just build`
 - `just build-release`
-- `just run`
+- `just simulator [name-or-udid]` boots a simulator (default `iPhone 17`, newest
+  runtime) and opens Device Hub. Xcode 27 replaced Simulator.app with Device Hub;
+  `simctl` and the `iOS Simulator` build destination are unchanged.
+- `just run` installs and launches the debug build on the booted simulator.
+- `just test [name-or-udid]`

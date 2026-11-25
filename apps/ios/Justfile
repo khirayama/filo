@@ -1,5 +1,7 @@
 set shell := ["zsh", "-cu"]
 
+export DEVELOPER_DIR := "/Applications/Xcode.app/Contents/Developer"
+
 build:
   #!/usr/bin/env zsh
   set -euo pipefail
@@ -9,49 +11,22 @@ build:
     arch_args+=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
   fi
 
-  DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodegen generate
-  DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -configuration Debug -derivedDataPath build -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}" build
+  xcodegen generate
+  xcodebuild -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -configuration Debug -derivedDataPath build -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}" build
 
 test target='iPhone 17':
   #!/usr/bin/env zsh
   set -euo pipefail
 
-  target="{{target}}"
-  device_json=$(
-    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun simctl list devices available --json \
-      | jq -er --arg target "$target" '
-        [
-          .devices
-          | to_entries[]
-          | .key as $runtime
-          | .value[]
-          | select(.udid == $target or .name == $target)
-          | { runtime: $runtime, udid, name, dataPath, deviceTypeIdentifier }
-        ]
-        | sort_by(.runtime, .udid)
-        | last
-      '
-  )
-  device_udid=$(jq -r '.udid' <<<"$device_json")
-  data_path=$(jq -r '.dataPath' <<<"$device_json")
+  device_udid=$(just _simulator-udid "{{target}}")
 
-  if [[ ! -d "$data_path" ]]; then
-    runtime=$(jq -r '.runtime' <<<"$device_json")
-    name=$(jq -r '.name' <<<"$device_json")
-    device_type=$(jq -r '.deviceTypeIdentifier' <<<"$device_json")
-
-    echo "Recreating stale simulator $device_udid ($name, $runtime)" >&2
-    xcrun simctl delete "$device_udid" >/dev/null 2>&1 || true
-    device_udid=$(xcrun simctl create "$name" "$device_type" "$runtime")
-  fi
-
-  DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodegen generate
+  xcodegen generate
   arch_args=()
   if [[ "$(uname -m)" == "arm64" ]]; then
     arch_args+=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
   fi
 
-  DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild test -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -derivedDataPath build -destination "platform=iOS Simulator,id=$device_udid" CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}"
+  xcodebuild test -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -derivedDataPath build -destination "platform=iOS Simulator,id=$device_udid" CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}"
 
 build-release:
   #!/usr/bin/env zsh
@@ -80,8 +55,8 @@ build-release:
     arch_args+=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
   fi
 
-  DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodegen generate
-  DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -configuration Release -derivedDataPath build-release -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}" build
+  xcodegen generate
+  xcodebuild -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -configuration Release -derivedDataPath build-release -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}" build
 
 run:
   xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Filo.app
@@ -90,54 +65,53 @@ run:
 simulator-list:
   xcrun simctl list devices available
 
-simulator target='DEACF1DB-C035-439D-BB01-D07B25C7B8A7':
+# Xcode 27 replaced Simulator.app with Device Hub; simctl still drives the devices.
+simulator target='iPhone 17':
   #!/usr/bin/env zsh
   set -euo pipefail
 
-  target="{{target}}"
-
-  if [[ -z "$target" ]]; then
-    echo "usage: just simulator <device-name-or-udid>" >&2
-    exit 1
+  udid=$(just _simulator-udid "{{target}}")
+  if [[ "$(xcrun simctl list devices --json | jq -r --arg udid "$udid" '.devices[][] | select(.udid == $udid) | .state')" != "Booted" ]]; then
+    xcrun simctl boot "$udid"
   fi
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+  open -a "$DEVELOPER_DIR/../Applications/DeviceHub.app"
 
-  # Xcode 27 replaced Simulator.app with Device Hub (com.apple.dt.Devices).
-  open -a /Applications/Xcode.app/Contents/Applications/DeviceHub.app
+# Resolve a device name or UDID to one available simulator, preferring a booted
+# one and then the newest runtime. Recreates it when its data directory is gone.
+_simulator-udid target:
+  #!/usr/bin/env zsh
+  set -euo pipefail
 
   device_json=$(
     xcrun simctl list devices available --json \
-      | jq -cer --arg target "$target" '
-        .devices
-        | to_entries[]
-        | .key as $runtime
-        | .value[]
-        | select(.udid == $target or .name == $target)
-        | {
-            runtime: $runtime,
-            udid,
-            name,
-            dataPath,
-            deviceTypeIdentifier
-          }
-        ' \
-      | head -n 1
+      | jq -c --arg target "{{target}}" '
+        [
+          .devices
+          | to_entries[]
+          | .key as $runtime
+          | .value[]
+          | select(.udid == $target or .name == $target)
+          | { runtime: $runtime, udid, name, state, dataPath, deviceTypeIdentifier }
+        ]
+        | sort_by([.state == "Booted", (.runtime | [scan("[0-9]+") | tonumber])])
+        | last
+      '
   )
-
-  target_udid=$(jq -r '.udid' <<<"$device_json")
-  data_path=$(jq -r '.dataPath' <<<"$device_json")
-
-  if [[ ! -d "$data_path" ]]; then
-    runtime=$(jq -r '.runtime' <<<"$device_json")
-    name=$(jq -r '.name' <<<"$device_json")
-    device_type=$(jq -r '.deviceTypeIdentifier' <<<"$device_json")
-
-    echo "Recreating stale simulator $target_udid ($name, $runtime)" >&2
-    xcrun simctl delete "$target_udid" >/dev/null 2>&1 || true
-    target_udid=$(xcrun simctl create "$name" "$device_type" "$runtime")
+  if [[ "$device_json" == "null" ]]; then
+    echo "No available simulator matches '{{target}}'. See: just simulator-list" >&2
+    exit 1
   fi
 
-  xcrun simctl boot "$target_udid"
-  xcrun simctl bootstatus "$target_udid" -b
+  udid=$(jq -r '.udid' <<<"$device_json")
+  if [[ ! -d "$(jq -r '.dataPath' <<<"$device_json")" ]]; then
+    name=$(jq -r '.name' <<<"$device_json")
+    runtime=$(jq -r '.runtime' <<<"$device_json")
+    echo "Recreating stale simulator $udid ($name, $runtime)" >&2
+    xcrun simctl delete "$udid" >/dev/null 2>&1 || true
+    udid=$(xcrun simctl create "$name" "$(jq -r '.deviceTypeIdentifier' <<<"$device_json")" "$runtime")
+  fi
+  echo "$udid"
 
 screenshot target='current':
   xcrun simctl io booted screenshot ios_{{target}}.png
