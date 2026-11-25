@@ -35,7 +35,7 @@ ios:
 ios-release:
   cd apps/ios && just build-release
 
-simulator target='DEACF1DB-C035-439D-BB01-D07B25C7B8A7':
+simulator target='iPhone 17':
   cd apps/ios && just simulator "{{target}}"
 
 native:

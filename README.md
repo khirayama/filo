@@ -57,7 +57,8 @@ Safari の翻訳動作とともに、この override が不要になったかを
 ```bash
 just api          # apps/api の dev server (http://localhost:8787)
 just web          # apps/web の dev server (http://localhost:5173)
-just ios          # iOS をビルドしてシミュレータで起動
+just simulator    # iOS シミュレータを起動して Device Hub を開く
+just ios          # iOS をビルドして起動中のシミュレータで起動
 just android      # Android をビルドしてエミュレータで起動
 ```
 
