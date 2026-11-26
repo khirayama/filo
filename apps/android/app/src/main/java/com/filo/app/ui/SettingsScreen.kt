@@ -85,6 +85,7 @@ fun SettingsScreen(
         readableLanguages: List<String>? = null,
         articleSortOrder: String? = null,
         openInBrowserByDefault: Boolean? = null,
+        markReadOnOpen: Boolean? = null,
     ) {
         scope.launch {
             val previous = settings
@@ -96,10 +97,11 @@ fun SettingsScreen(
                 readableLanguages = readableLanguages ?: previous.readableLanguages,
                 articleSortOrder = articleSortOrder ?: previous.articleSortOrder,
                 openInBrowserByDefault = openInBrowserByDefault ?: previous.openInBrowserByDefault,
+                markReadOnOpen = markReadOnOpen ?: previous.markReadOnOpen,
             )
             try {
                 val updatedSettings = ApiClient.updateSettings(
-                    theme, language, readableLanguages, articleSortOrder, openInBrowserByDefault,
+                    theme, language, readableLanguages, articleSortOrder, openInBrowserByDefault, markReadOnOpen,
                 )
                 listOf(
                     "theme" to theme,
@@ -107,6 +109,7 @@ fun SettingsScreen(
                     "readable_languages" to readableLanguages?.size,
                     "article_sort_order" to articleSortOrder,
                     "open_in_browser_by_default" to openInBrowserByDefault,
+                    "mark_read_on_open" to markReadOnOpen,
                 ).filter { it.second != null }.forEach { (setting, value) ->
                     com.filo.app.Analytics.track("settings_change", mapOf("setting" to setting, "value" to value.toString()))
                 }
@@ -212,6 +215,14 @@ fun SettingsScreen(
                         onSelect = { update(articleSortOrder = it) },
                         label = tr("記事の並び順"),
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                SettingDivider()
+                SettingRow(tr("開いた記事を既読にする"), inline = true) {
+                    FiloSwitch(
+                        current.markReadOnOpen,
+                        { update(markReadOnOpen = it) },
+                        tr("開いた記事を既読にする"),
                     )
                 }
                 SettingDivider()

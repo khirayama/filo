@@ -486,25 +486,25 @@ object AppStrings {
 
     private val settingsTranslations = mapOf(
         "en" to mapOf(
-            "表示" to "Display", "記事の並び順" to "Article order",
+            "表示" to "Display", "記事の並び順" to "Article order", "開いた記事を既読にする" to "Mark articles read when opened",
             "一覧の翻訳トグルは、タイトルをこの言語へ翻訳します。" to "The list translation toggle translates titles into this language.",
             "選択した言語の記事は翻訳せず原文で表示します。" to "Articles in the selected languages are shown in their original language.",
             "アカウントを削除しますか？" to "Delete your account?",
         ),
         "zh" to mapOf(
-            "表示" to "显示", "記事の並び順" to "文章排序",
+            "表示" to "显示", "記事の並び順" to "文章排序", "開いた記事を既読にする" to "打开文章时标为已读",
             "一覧の翻訳トグルは、タイトルをこの言語へ翻訳します。" to "列表中的翻译开关会将标题翻译成此语言。",
             "選択した言語の記事は翻訳せず原文で表示します。" to "所选语言的文章将以原文显示。",
             "アカウントを削除しますか？" to "确定删除账户吗？",
         ),
         "ko" to mapOf(
-            "表示" to "표시", "記事の並び順" to "기사 정렬",
+            "表示" to "표시", "記事の並び順" to "기사 정렬", "開いた記事を既読にする" to "연 기사를 읽음으로 표시",
             "一覧の翻訳トグルは、タイトルをこの言語へ翻訳します。" to "목록의 번역 토글은 제목을 이 언어로 번역합니다.",
             "選択した言語の記事は翻訳せず原文で表示します。" to "선택한 언어의 기사는 원문으로 표시합니다.",
             "アカウントを削除しますか？" to "계정을 삭제할까요?",
         ),
         "es" to mapOf(
-            "表示" to "Visualización", "記事の並び順" to "Orden de artículos",
+            "表示" to "Visualización", "記事の並び順" to "Orden de artículos", "開いた記事を既読にする" to "Marcar los artículos como leídos al abrirlos",
             "一覧の翻訳トグルは、タイトルをこの言語へ翻訳します。" to "El conmutador de traducción traduce los títulos a este idioma.",
             "選択した言語の記事は翻訳せず原文で表示します。" to "Los artículos en los idiomas seleccionados se muestran en original.",
             "アカウントを削除しますか？" to "¿Eliminar tu cuenta?",

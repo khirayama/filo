@@ -103,6 +103,7 @@ data class UserSettings(
     val readableLanguages: List<String>,
     val articleSortOrder: String,
     val openInBrowserByDefault: Boolean,
+    val markReadOnOpen: Boolean,
 )
 
 data class OpmlImportFailure(
@@ -356,6 +357,7 @@ internal fun parseSettings(json: JSONObject): UserSettings =
             ?: listOf("ja"),
         articleSortOrder = json.optString("articleSortOrder", "published_at_desc"),
         openInBrowserByDefault = json.optBoolean("openInBrowserByDefault", false),
+        markReadOnOpen = json.optBoolean("markReadOnOpen", true),
     )
 
 internal fun parseOpmlJob(json: JSONObject): OpmlImportJob =

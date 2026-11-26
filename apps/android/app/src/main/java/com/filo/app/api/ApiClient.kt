@@ -236,6 +236,7 @@ object ApiClient {
         readableLanguages: List<String>? = null,
         articleSortOrder: String? = null,
         openInBrowserByDefault: Boolean? = null,
+        markReadOnOpen: Boolean? = null,
     ): UserSettings {
         val body = JSONObject()
         theme?.let { body.put("theme", it) }
@@ -243,6 +244,7 @@ object ApiClient {
         readableLanguages?.let { body.put("readableLanguages", JSONArray(it)) }
         articleSortOrder?.let { body.put("articleSortOrder", it) }
         openInBrowserByDefault?.let { body.put("openInBrowserByDefault", it) }
+        markReadOnOpen?.let { body.put("markReadOnOpen", it) }
         return parseSettings(JSONObject(sendJson("PATCH", "/api/v1/settings", body)).getJSONObject("data"))
             .also { invalidateCache() }
     }

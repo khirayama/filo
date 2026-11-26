@@ -70,6 +70,7 @@ class SubscriptionDetailState : ViewModel() {
     var readFilter by mutableStateOf<Boolean?>(null)
     var readOrder by mutableStateOf("unread_first")
     var openInBrowserByDefault by mutableStateOf(false)
+    var markReadOnOpen by mutableStateOf(false)
     var loaded = false
     var loadedFilters: ArticleListFilters? = null
 }
@@ -109,6 +110,7 @@ fun SubscriptionDetailScreen(
     var readFilter by saved::readFilter
     var readOrder by saved::readOrder
     var openInBrowserByDefault by saved::openInBrowserByDefault
+    var markReadOnOpen by saved::markReadOnOpen
 
     var showRename by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
@@ -212,21 +214,23 @@ fun SubscriptionDetailScreen(
         }
     }
 
-    fun applyState(articleId: Int, state: com.filo.app.api.ArticleUserState) {
+    fun applyState(articleId: Int, state: com.filo.app.api.ArticleUserState, keepInList: Boolean = false) {
         articles = articles.mapNotNull {
             if (it.id != articleId) it
-            else if (readFilter != null && state.isRead != readFilter) null
+            else if (!keepInList && readFilter != null && state.isRead != readFilter) null
             else it.copy(userState = state)
         }
     }
 
     // Apply the change before the request so the row answers the tap at once;
     // the response then confirms it, and a failure puts the old state back.
+    // `keepInList` leaves the row in place even when the filter would hide it.
     fun patchState(
         article: ArticleListItem,
         isRead: Boolean? = null,
         inReadingList: Boolean? = null,
         isBookmarked: Boolean? = null,
+        keepInList: Boolean = false,
     ) {
         if (isRead == null && inReadingList == null && isBookmarked == null) return
         if (!pendingArticles.add(article.id)) return
@@ -242,6 +246,7 @@ fun SubscriptionDetailScreen(
                 inReadingList = inReadingList ?: before.inReadingList,
                 isBookmarked = isBookmarked ?: before.isBookmarked,
             ),
+            keepInList,
         )
         scope.launch {
             try {
@@ -250,7 +255,7 @@ fun SubscriptionDetailScreen(
                     inReadingList != null -> ApiClient.setReadingListMembership(article.id, inReadingList)
                     else -> ApiClient.setBookmarkMembership(article.id, isBookmarked == true)
                 }
-                if (requestFilters == filters()) applyState(article.id, state)
+                if (requestFilters == filters()) applyState(article.id, state, keepInList)
             } catch (e: Exception) {
                 if (requestFilters == filters()) {
                     articles = if (articles.any { it.id == article.id }) {
@@ -266,6 +271,14 @@ fun SubscriptionDetailScreen(
         }
     }
 
+    // Opening an article from the list marks it read when the user wants that.
+    // The row stays where it is, so the list does not shift under the reader.
+    fun openArticle(article: ArticleListItem, external: Boolean) {
+        val url = safeHttpUrl(article.canonicalUrl) ?: return
+        if (markReadOnOpen && !article.userState.isRead) patchState(article, isRead = true, keepInList = true)
+        if (external || openInBrowserByDefault) openExternalUrl(context, url) else onOpenArticle(article)
+    }
+
     suspend fun reload() {
         isLoading = true
         errorMessage = null
@@ -277,6 +290,7 @@ fun SubscriptionDetailScreen(
                 ApiClient.getSettings().let { settings ->
                     sort = selectedSort ?: settings.articleSortOrder
                     openInBrowserByDefault = settings.openInBrowserByDefault
+                    markReadOnOpen = settings.markReadOnOpen
                 }
             }
             reloadArticles()
@@ -408,8 +422,8 @@ fun SubscriptionDetailScreen(
             if (article != null) {
                 selectedArticleIndex = index
                 when (event.key) {
-                    Key.Enter, Key.O -> if (openInBrowserByDefault && safeHttpUrl(article.canonicalUrl) != null) openExternalUrl(context, article.canonicalUrl) else onOpenArticle(article)
-                    Key.V -> openExternalUrl(context, article.canonicalUrl)
+                    Key.Enter, Key.O -> openArticle(article, external = false)
+                    Key.V -> openArticle(article, external = true)
                     Key.M -> patchState(article, isRead = !article.userState.isRead)
                     Key.S -> patchState(article, inReadingList = !article.userState.inReadingList)
                     Key.B -> patchState(article, isBookmarked = !article.userState.isBookmarked)
@@ -569,14 +583,7 @@ fun SubscriptionDetailScreen(
                                 selected = index == selectedArticleIndex,
                                 showFeed = false,
                                 translations = translations,
-                                onOpen = {
-                                    val url = safeHttpUrl(article.canonicalUrl)
-                                    if (openInBrowserByDefault && url != null) {
-                                        openExternalUrl(context, url)
-                                    } else {
-                                        onOpenArticle(article)
-                                    }
-                                },
+                                onOpen = { openArticle(article, external = false) },
                                 onLongPress = if (safeHttpUrl(article.canonicalUrl) != null) {
                                     { articleToOpenInBrowser = article }
                                 } else null,
@@ -667,7 +674,7 @@ fun SubscriptionDetailScreen(
             message = article.title,
             confirmLabel = tr("開く"),
             onConfirm = {
-                openExternalUrl(context, article.canonicalUrl)
+                openArticle(article, external = true)
                 articleToOpenInBrowser = null
             },
             onDismiss = { articleToOpenInBrowser = null },

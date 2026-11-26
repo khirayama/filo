@@ -221,6 +221,7 @@ fun ArticlesScreen(
 
     fun openArticle(article: ArticleListItem) {
         val url = safeHttpUrl(article.canonicalUrl)
+        vm.markOpened(article)
         if (vm.openInBrowserByDefault && url != null) {
             openExternalUrl(context, url)
         } else {
@@ -282,7 +283,10 @@ fun ArticlesScreen(
                             true
                         }
                         Key.V -> {
-                            selectedArticleOrFirst()?.let { openExternalUrl(context, it.canonicalUrl) }
+                            selectedArticleOrFirst()?.let {
+                                vm.markOpened(it)
+                                openExternalUrl(context, it.canonicalUrl)
+                            }
                             true
                         }
                         Key.M -> {
@@ -495,6 +499,7 @@ fun ArticlesScreen(
             message = article.title,
             confirmLabel = tr("開く"),
             onConfirm = {
+                vm.markOpened(article)
                 openExternalUrl(context, article.canonicalUrl)
                 articleToOpenInBrowser = null
             },

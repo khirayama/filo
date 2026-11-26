@@ -31,6 +31,7 @@ class ArticlesViewModel : ViewModel() {
     var isLoadingMore by mutableStateOf(false)
     var errorMessage by mutableStateOf<AppText?>(null)
     var openInBrowserByDefault by mutableStateOf(false)
+    var markReadOnOpen by mutableStateOf(false)
     var theme by mutableStateOf<String?>(null)
     var language by mutableStateOf("ja")
     var readableLanguages by mutableStateOf(listOf("ja"))
@@ -112,6 +113,7 @@ class ArticlesViewModel : ViewModel() {
         subscriptions = bootstrap.subscriptions
         unreadCounts = bootstrap.unreadCounts
         openInBrowserByDefault = bootstrap.settings.openInBrowserByDefault
+        markReadOnOpen = bootstrap.settings.markReadOnOpen
         theme = bootstrap.settings.theme
         language = bootstrap.settings.language
         LanguagePreference.set(FiloApplication.context, bootstrap.settings.language)
@@ -263,7 +265,21 @@ class ArticlesViewModel : ViewModel() {
 
     // Apply the change before the request so the row answers the tap at once;
     // the response then confirms it, and a failure puts the old state back.
-    fun patchState(article: ArticleListItem, isRead: Boolean? = null, inReadingList: Boolean? = null, isBookmarked: Boolean? = null) {
+    // Opening an article from the list marks it read when the user wants that.
+    // The row stays where it is, so the list does not shift under the reader.
+    fun markOpened(article: ArticleListItem) {
+        if (!markReadOnOpen || article.userState.isRead) return
+        patchState(article, isRead = true, keepInList = true)
+    }
+
+    // `keepInList` leaves the row in place even when the filter would hide it.
+    fun patchState(
+        article: ArticleListItem,
+        isRead: Boolean? = null,
+        inReadingList: Boolean? = null,
+        isBookmarked: Boolean? = null,
+        keepInList: Boolean = false,
+    ) {
         if (isRead == null && inReadingList == null && isBookmarked == null) return
         if (!pendingArticles.add(article.id)) return
         val originalIndex = articles.indexOfFirst { it.id == article.id }
@@ -283,7 +299,7 @@ class ArticlesViewModel : ViewModel() {
             },
             mapOf("article_id" to article.id),
         )
-        applyState(article.id, optimistic)
+        applyState(article.id, optimistic, keepInList)
         applyUnreadDelta(before = before, after = optimistic, subscriptionIds = article.subscriptionIds)
         viewModelScope.launch {
             try {
@@ -292,7 +308,7 @@ class ArticlesViewModel : ViewModel() {
                     inReadingList != null -> ApiClient.setReadingListMembership(article.id, inReadingList)
                     else -> ApiClient.setBookmarkMembership(article.id, isBookmarked == true)
                 }
-                if (requestFilters == filters()) applyState(article.id, state)
+                if (requestFilters == filters()) applyState(article.id, state, keepInList)
                 applyUnreadDelta(before = optimistic, after = state, subscriptionIds = article.subscriptionIds)
             } catch (e: Exception) {
                 if (requestFilters == filters()) {
@@ -310,13 +326,15 @@ class ArticlesViewModel : ViewModel() {
         }
     }
 
-    private fun applyState(articleId: Int, state: com.filo.app.api.ArticleUserState) {
+    private fun applyState(articleId: Int, state: com.filo.app.api.ArticleUserState, keepInList: Boolean = false) {
         articles = articles.mapNotNull {
             if (it.id != articleId) it
             else if (
-                (readFilter != null && state.isRead != readFilter) ||
-                (readingListOnly && !state.inReadingList) ||
-                (bookmarkedOnly && !state.isBookmarked)
+                !keepInList && (
+                    (readFilter != null && state.isRead != readFilter) ||
+                        (readingListOnly && !state.inReadingList) ||
+                        (bookmarkedOnly && !state.isBookmarked)
+                    )
             ) null
             else it.copy(userState = state)
         }
