@@ -165,7 +165,6 @@ export function StatusPage() {
       title={t("処理ステータス")}
       actions={
         <>
-          <IconButton icon="refresh" label={t("再読み込み")} onClick={() => void load(true)} />
           <Button small kind="primary" disabled={refreshing} onClick={() => void refreshAll()}>
             {refreshing && busy?.target === "all" ? t("取得中…") : t("すべて取得")}
           </Button>

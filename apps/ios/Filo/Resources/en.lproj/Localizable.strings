@@ -247,7 +247,6 @@
 "このフィードを取得" = "Fetch this feed";
 "中" = "running";
 "中断" = "stalled";
-"再読み込み" = "Reload";
 "初回取得を再試行" = "Retry initial fetch";
 "取得失敗" = "Fetch failed";
 "取得待ち" = "Waiting to fetch";

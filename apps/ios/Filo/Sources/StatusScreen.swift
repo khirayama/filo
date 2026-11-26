@@ -13,7 +13,6 @@ struct StatusScreen: View {
 
     var body: some View {
         FiloPage("処理ステータス") {
-            FiloIconButton(.refresh, label: "再読み込み") { Task { await load() } }
             FiloButton(isRefreshing && busyFeedId == nil ? "取得中…" : "すべて取得", kind: .primary, small: true) {
                 Task { await refreshAll() }
             }
@@ -36,7 +35,6 @@ struct StatusScreen: View {
                 .padding(.top, 24)
                 .padding(.bottom, 64)
             }
-            .refreshable { await load() }
         }
         .overlay(alignment: .bottom) {
             if let notice { FiloToast(message: notice) }

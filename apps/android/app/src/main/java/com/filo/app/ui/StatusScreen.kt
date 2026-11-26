@@ -128,7 +128,6 @@ fun StatusScreen(onOpenMenu: (() -> Unit)?, onOpenSubscription: (Int) -> Unit) {
                 lead = if (onOpenMenu != null) HeaderLead.Menu else HeaderLead.None,
                 onLead = { onOpenMenu?.invoke() },
             ) {
-                FiloIconButton(FiloIconName.Refresh, tr("再読み込み"), { scope.launch { load(showSpinner = true) } })
                 FiloButton(
                     if (isRefreshing && busyTarget == null) tr("取得中…") else tr("すべて取得"),
                     ::refreshAll,
