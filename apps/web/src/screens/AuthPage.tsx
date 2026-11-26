@@ -35,7 +35,7 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
     <form className="auth-form" onSubmit={submit}>
       <div className="auth-heading">
         <h1>{mode === "sign-in" ? t("サインイン") : t("アカウント作成")}</h1>
-        <p>{t("URLをリーディングリストに保存します。")}</p>
+        <p>{t("RSSで集めた記事を、翻訳して読み、聴く。")}</p>
       </div>
       <div className="auth-fields">
         <label className="auth-field" htmlFor="auth-email">

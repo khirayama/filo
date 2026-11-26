@@ -65,6 +65,7 @@
 "Shift+A  すべて既読" = "Shift+A  Mark all as read";
 "URLに接続できませんでした。アドレスを確認してください。" = "Could not connect to the URL. Check the address.";
 "URLをリーディングリストに保存します。" = "Save the URL to your reading list.";
+"RSSで集めた記事を、翻訳して読み、聴く。" = "Collect articles with RSS, then read them translated or listen.";
 "V  元記事を開く" = "V  Open original";
 "ここに無い言語の記事は、翻訳せず原文のまま表示します。" = "Articles in languages not listed here stay in their original language.";
 "このURLからフィードを見つけられませんでした。" = "Could not find a feed at this URL.";

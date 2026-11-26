@@ -1385,16 +1385,11 @@ a.fl-article-feed:hover span {
 .auth-story h2 {
   font-size: clamp(2.6rem, 5vw, 4.75rem);
   letter-spacing: -0.055em;
-  line-height: 0.98;
-  margin: 16px 0 20px;
-  max-width: 8ch;
-}
-
-.auth-story-description {
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 15px;
-  line-height: 1.7;
-  margin: 0;
+  line-height: 1.05;
+  margin: 16px 0 0;
+  max-width: 7em;
+  /* Break Japanese between phrases, never inside a word. */
+  word-break: auto-phrase;
 }
 
 .auth-story-pills {

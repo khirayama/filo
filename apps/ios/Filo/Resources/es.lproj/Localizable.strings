@@ -66,6 +66,7 @@
 "Shift+A  すべて既読" = "Shift+A  Marcar todo como leído";
 "URLに接続できませんでした。アドレスを確認してください。" = "No se pudo conectar con la URL. Comprueba la dirección.";
 "URLをリーディングリストに保存します。" = "Guarda la URL en tu lista de lectura.";
+"RSSで集めた記事を、翻訳して読み、聴く。" = "Reúne artículos con RSS y léelos traducidos o escúchalos.";
 "V  元記事を開く" = "V  Abrir original";
 "ここに無い言語の記事は、翻訳せず原文のまま表示します。" = "Los artículos en idiomas no listados se muestran en su idioma original.";
 "このURLからフィードを見つけられませんでした。" = "No se encontró ningún feed en esta URL.";

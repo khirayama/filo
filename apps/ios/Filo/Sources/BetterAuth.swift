@@ -98,7 +98,7 @@ struct BetterAuthView: View {
                             Text(L10n.string(signUp ? "アカウント作成" : "サインイン"))
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .tracking(-0.7)
-                            Text(L10n.string("URLをリーディングリストに保存します。"))
+                            Text(L10n.string("RSSで集めた記事を、翻訳して読み、聴く。"))
                                 .font(.subheadline)
                                 .foregroundStyle(FiloPalette.muted)
                                 .fixedSize(horizontal: false, vertical: true)

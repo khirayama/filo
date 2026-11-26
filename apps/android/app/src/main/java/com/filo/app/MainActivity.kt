@@ -282,7 +282,7 @@ private fun AuthScreen(
                     )
                     Text(
                         when (uiState.mode) {
-                            AuthMode.SignIn, AuthMode.SignUp -> tr("URLをリーディングリストに保存します。")
+                            AuthMode.SignIn, AuthMode.SignUp -> tr("RSSで集めた記事を、翻訳して読み、聴く。")
                             AuthMode.ResetPasswordRequest -> tr("登録済みのメールアドレスにリセット用のリンクを送信します。")
                         },
                         fontSize = 16.sp,

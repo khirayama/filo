@@ -37,10 +37,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
             <span className="auth-story-status">FILO READER</span>
           </div>
           <div className="auth-story-copy">
-            <h2>{t("リーディングリスト")}</h2>
-            <p className="auth-story-description">
-              {t("URLをリーディングリストに保存します。")}
-            </p>
+            <h2>{t("翻訳して読む RSS リーダー")}</h2>
           </div>
           <div className="auth-story-pills" aria-hidden="true">
             <span>RSS</span>
