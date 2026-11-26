@@ -29,7 +29,7 @@ user-owned（アカウント削除で消える）:
 | テーブル | 役割 |
 | --- | --- |
 | `users` | Better Auth user と内部 id の対応 |
-| `user_settings` | テーマ、表示言語、原文のまま読む言語、並び順 |
+| `user_settings` | テーマ、表示言語、原文のまま読む言語、並び順、開いた記事を既読にするか |
 | `subscriptions` | ユーザーの購読。カスタムタイトル、並び順、初回取得状態 |
 | `tags` / `subscription_tags` | 購読の分類 |
 | `article_read_states` | 記事単位の明示的な既読上書き |

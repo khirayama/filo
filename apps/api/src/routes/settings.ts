@@ -10,6 +10,7 @@ interface SettingsRow {
   readable_languages: string | null;
   article_sort_order: string;
   open_in_browser_by_default: number;
+  mark_read_on_open: number;
   created_at: string;
   updated_at: string;
 }
@@ -21,6 +22,7 @@ function serialize(row: SettingsRow) {
     readableLanguages: parseReadableLanguages(row.readable_languages),
     articleSortOrder: row.article_sort_order,
     openInBrowserByDefault: intToBool(row.open_in_browser_by_default),
+    markReadOnOpen: intToBool(row.mark_read_on_open),
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };
@@ -73,6 +75,11 @@ export const settingsRoutes = new Hono<AppContext>()
       if (typeof body.openInBrowserByDefault !== "boolean") throw errors.validation("invalid openInBrowserByDefault");
       updates.push("open_in_browser_by_default = ?");
       values.push(body.openInBrowserByDefault ? 1 : 0);
+    }
+    if (body.markReadOnOpen !== undefined) {
+      if (typeof body.markReadOnOpen !== "boolean") throw errors.validation("invalid markReadOnOpen");
+      updates.push("mark_read_on_open = ?");
+      values.push(body.markReadOnOpen ? 1 : 0);
     }
     if (updates.length === 0) throw errors.validation("at least one field is required");
 

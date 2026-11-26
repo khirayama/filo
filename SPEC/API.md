@@ -134,6 +134,7 @@ Returns current user's settings.
     "readableLanguages": ["ja"],
     "articleSortOrder": "published_at_desc",
     "openInBrowserByDefault": false,
+    "markReadOnOpen": true,
     "createdAt": "2026-05-11T10:00:00Z",
     "updatedAt": "2026-05-11T10:00:00Z"
   }
@@ -147,7 +148,8 @@ Returns current user's settings.
   "theme": "dark",
   "language": "en",
   "articleSortOrder": "fetched_at_desc",
-  "openInBrowserByDefault": true
+  "openInBrowserByDefault": true,
+  "markReadOnOpen": false
 }
 ```
 
@@ -157,6 +159,7 @@ Returns current user's settings.
 - `readableLanguages`: optional, 表示言語としてサポートする `ja | en | zh | ko | es` の配列。ユーザーが原文のまま読みたい言語。クライアントは端末内翻訳の対象をこの配列で絞り込む（判定した原文言語が含まれる記事は翻訳しない）。`sourceLanguage` 自体は他の言語コードも返りうる
 - `articleSortOrder`: optional, `published_at_desc | fetched_at_desc`
 - `openInBrowserByDefault`: optional boolean。アプリ内ブラウザを持つ iOS / Android だけが使う。Web は常に新しいタブで開くため、この設定を表示しない
+- `markReadOnOpen`: optional boolean（default `true`）。記事一覧・購読詳細から記事を開いたときに、その記事を既読にするか。全クライアントが使う
 
 ## Subscriptions
 

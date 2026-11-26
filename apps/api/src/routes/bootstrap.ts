@@ -17,6 +17,7 @@ interface SettingsRow {
   readable_languages: string | null;
   article_sort_order: string;
   open_in_browser_by_default: number;
+  mark_read_on_open: number;
   created_at: string;
   updated_at: string;
 }
@@ -28,6 +29,7 @@ function serializeSettings(row: SettingsRow) {
     readableLanguages: parseReadableLanguages(row.readable_languages),
     articleSortOrder: row.article_sort_order,
     openInBrowserByDefault: intToBool(row.open_in_browser_by_default),
+    markReadOnOpen: intToBool(row.mark_read_on_open),
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };
