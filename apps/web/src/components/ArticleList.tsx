@@ -17,7 +17,7 @@ type ArticleStateMutation =
   | { isBookmarked: boolean };
 
 export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
-  const { language, adjustUnreadCounts } = useAppData();
+  const { language, settings, adjustUnreadCounts } = useAppData();
   const [articles, setArticles] = useState<ArticleListItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -120,8 +120,10 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
 
   // Apply the change before the request so the row answers the tap at once;
   // the response then confirms it, and a failure puts the old state back.
+  // `keepInList` leaves the row where it is even when the filter would now
+  // hide it, so opening an article under "unread" does not shift the list.
   const updateState = useCallback(
-    async (articleId: number, patch: ArticleStateMutation) => {
+    async (articleId: number, patch: ArticleStateMutation, { keepInList = false }: { keepInList?: boolean } = {}) => {
       if (pendingArticles.current.has(articleId)) return;
       const article = articles.find((candidate) => candidate.id === articleId);
       if (!article) return;
@@ -146,7 +148,7 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
         setArticles((prev) =>
           prev.flatMap((a) => {
             if (a.id !== articleId) return [a];
-            const remainsInList =
+            const remainsInList = keepInList ||
               (currentFilters.bookmarked === undefined || state.isBookmarked === currentFilters.bookmarked) &&
               (currentFilters.readingList === undefined || state.inReadingList === currentFilters.readingList) &&
               (currentFilters.read === undefined || state.isRead === currentFilters.read);
@@ -194,6 +196,14 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
     [api, articles, filtersKey, language, adjustUnreadCounts],
   );
 
+  // Opening an article from the list marks it read when the user wants that.
+  const markOpened = useCallback((articleId: number) => {
+    if (!settings?.markReadOnOpen) return;
+    const article = articles.find((candidate) => candidate.id === articleId);
+    if (!article || article.userState.isRead) return;
+    void updateState(articleId, { isRead: true }, { keepInList: true });
+  }, [articles, settings?.markReadOnOpen, updateState]);
+
   // "Mark all as read" shows its result at once; the caller reloads afterwards.
   const markAllReadLocally = useCallback(() => {
     const previous = articles;
@@ -207,7 +217,7 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
     };
   }, [api, articles, filtersKey]);
 
-  return { articles, nextCursor, loading, loadingMore, error, hasNewArticles, markAllUpToId, reload: load, loadMore, updateState, markAllReadLocally };
+  return { articles, nextCursor, loading, loadingMore, error, hasNewArticles, markAllUpToId, reload: load, loadMore, updateState, markOpened, markAllReadLocally };
 }
 
 export function ArticleRows({
@@ -219,6 +229,7 @@ export function ArticleRows({
   onRetry,
   onLoadMore,
   onUpdateState,
+  onOpen,
   activeArticleId,
   emptyContent,
   showFeed = true,
@@ -231,6 +242,7 @@ export function ArticleRows({
   onRetry: () => void;
   onLoadMore: () => void;
   onUpdateState?: (articleId: number, patch: ArticleStateMutation) => void;
+  onOpen?: (articleId: number) => void;
   activeArticleId?: number;
   emptyContent: React.ReactNode;
   // Off inside a single subscription, where every row has the same feed.
@@ -285,7 +297,7 @@ export function ArticleRows({
       {error ? <div style={{ padding: "16px var(--fl-page-gutter)" }}><ErrorBox message={error} onRetry={onRetry} /></div> : null}
       <ul aria-label={t("記事一覧")} className="fl-article-list">
         {articles.map((article) => (
-          <ArticleRow key={article.id} article={article} onUpdateState={onUpdateState} active={article.id === activeArticleId} showFeed={showFeed} />
+          <ArticleRow key={article.id} article={article} onUpdateState={onUpdateState} onOpen={onOpen} active={article.id === activeArticleId} showFeed={showFeed} />
         ))}
       </ul>
       <div ref={sentinelRef} aria-hidden="true" />
@@ -298,11 +310,13 @@ export function ArticleRows({
 function ArticleRow({
   article,
   onUpdateState,
+  onOpen,
   active = false,
   showFeed,
 }: {
   article: ArticleListItem;
   onUpdateState?: (articleId: number, patch: ArticleStateMutation) => void;
+  onOpen?: (articleId: number) => void;
   active?: boolean;
   showFeed: boolean;
 }) {
@@ -316,9 +330,13 @@ function ArticleRow({
   const displayTitle = showOriginal || !isTranslated ? article.title : translatedTitle;
   const articleUrl = safeHttpUrl(article.canonicalUrl);
   const subscriptionId = article.subscriptionContext.subscriptionIds[0];
+  const opened = () => {
+    trackEvent("select_item", { items: [articleItem(article)] });
+    onOpen?.(article.id);
+  };
   const openRow = (event: React.MouseEvent<HTMLLIElement>) => {
     if (!articleUrl || (event.target as HTMLElement).closest("a, button, input, select, textarea")) return;
-    trackEvent("select_item", { items: [articleItem(article)] });
+    opened();
     openExternalUrl(articleUrl);
   };
 
@@ -327,7 +345,9 @@ function ArticleRow({
       href={articleUrl}
       target="_blank"
       rel="noreferrer"
-      onClick={() => trackEvent("select_item", { items: [articleItem(article)] })}
+      onClick={opened}
+      // A middle click opens the link in a background tab, which is still opening it.
+      onAuxClick={(event) => { if (event.button === 1) opened(); }}
       className="fl-article-title"
     >
       {displayTitle}

@@ -22,6 +22,7 @@ export interface Settings {
   readableLanguages: string[];
   articleSortOrder: ArticleSortOrder;
   openInBrowserByDefault: boolean;
+  markReadOnOpen: boolean;
   createdAt: string;
   updatedAt: string;
 }

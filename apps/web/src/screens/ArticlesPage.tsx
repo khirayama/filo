@@ -219,6 +219,7 @@ function ArticlesListPage() {
   const shortcuts = useArticleShortcuts({
     articles: list.articles,
     onUpdateState: (id, patch) => void list.updateState(id, patch),
+    onOpen: list.markOpened,
     onRefresh: () => void refreshFeeds(),
     onMarkAll: bookmarkedOnly || readingListOnly ? undefined : () => void markAllRead(),
   });
@@ -320,6 +321,7 @@ function ArticlesListPage() {
             onRetry={() => void list.reload()}
             onLoadMore={() => void list.loadMore()}
             onUpdateState={(id, patch) => void list.updateState(id, patch)}
+            onOpen={list.markOpened}
             activeArticleId={shortcuts.activeArticleId}
             emptyContent={emptyContent}
           />

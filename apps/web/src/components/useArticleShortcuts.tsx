@@ -19,11 +19,13 @@ function isRowVisible(articleId: number | undefined): boolean {
 export function useArticleShortcuts({
   articles,
   onUpdateState,
+  onOpen,
   onRefresh,
   onMarkAll,
 }: {
   articles: ArticleListItem[];
   onUpdateState: (articleId: number, patch: ArticlePatch) => void;
+  onOpen: (articleId: number) => void;
   onRefresh?: () => void;
   // Absent where the list has no bulk action (reading list, bookmarks).
   onMarkAll?: () => void;
@@ -56,6 +58,7 @@ export function useArticleShortcuts({
         if (!article) return;
         setActiveIndex(index);
         if (action === "open" || action === "external") {
+          onOpen(article.id);
           openExternalUrl(article.canonicalUrl);
         } else {
           onUpdateState(article.id, action === "read"

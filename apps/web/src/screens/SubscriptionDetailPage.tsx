@@ -198,6 +198,7 @@ export function SubscriptionDetailPage() {
   const shortcuts = useArticleShortcuts({
     articles: list.articles,
     onUpdateState: (id, patch) => void list.updateState(id, patch),
+    onOpen: list.markOpened,
     onRefresh: () => void refreshFeed(),
     onMarkAll: () => void markAllRead(),
   });
@@ -368,6 +369,7 @@ export function SubscriptionDetailPage() {
               onRetry={() => void list.reload()}
               onLoadMore={() => void list.loadMore()}
               onUpdateState={(id, patch) => void list.updateState(id, patch)}
+              onOpen={list.markOpened}
               activeArticleId={shortcuts.activeArticleId}
               showFeed={false}
               emptyContent={

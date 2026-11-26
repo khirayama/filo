@@ -135,7 +135,7 @@ export function createApiClient(cacheScope = "default") {
     getSettings: async () => (await cached("/api/v1/bootstrap", 30_000, async () =>
       (await get<BootstrapData>("/api/v1/bootstrap")).data,
     )).settings,
-    updateSettings: async (patch: Partial<Pick<Settings, "theme" | "language" | "readableLanguages" | "articleSortOrder" | "openInBrowserByDefault">>) => {
+    updateSettings: async (patch: Partial<Pick<Settings, "theme" | "language" | "readableLanguages" | "articleSortOrder" | "openInBrowserByDefault" | "markReadOnOpen">>) => {
       const value = (await send<Settings>("PATCH", "/api/v1/settings", patch)).data;
       invalidateShell();
       return value;

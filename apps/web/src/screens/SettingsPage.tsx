@@ -13,6 +13,7 @@ import {
   ErrorBox,
   FilterChip,
   Spinner,
+  Switch,
   palette,
 } from "../components/ui";
 import { errorMessage, LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from "../lib/messages";
@@ -173,6 +174,13 @@ export function SettingsPage() {
                     <option value="published_at_desc">{t("公開日時が新しい順")}</option>
                     <option value="fetched_at_desc">{t("取得日時が新しい順")}</option>
                   </select>
+                </SettingRow>
+                <SettingRow label={t("開いた記事を既読にする")} htmlFor="setting-mark-read-on-open" inline>
+                  <Switch
+                    id="setting-mark-read-on-open"
+                    checked={settings.markReadOnOpen}
+                    onChange={(markReadOnOpen) => void update({ markReadOnOpen })}
+                  />
                 </SettingRow>
               </SettingSection>
 
