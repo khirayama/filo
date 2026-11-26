@@ -250,7 +250,15 @@ final class ArticlesViewModel: ObservableObject {
 
     // Apply the change before the request so the row answers the tap at once;
     // the response then confirms it, and a failure puts the old state back.
-    func patchState(_ articleId: Int, isRead: Bool? = nil, inReadingList: Bool? = nil, isBookmarked: Bool? = nil) async {
+    // Opening an article from the list marks it read when the user wants that.
+    // The row stays where it is, so the list does not shift under the reader.
+    func markOpened(_ article: ArticleListItem) {
+        guard settings?.markReadOnOpen == true, !article.userState.isRead else { return }
+        Task { await patchState(article.id, isRead: true, keepInList: true) }
+    }
+
+    // `keepInList` leaves the row in place even when the filter would hide it.
+    func patchState(_ articleId: Int, isRead: Bool? = nil, inReadingList: Bool? = nil, isBookmarked: Bool? = nil, keepInList: Bool = false) async {
         guard isRead != nil || inReadingList != nil || isBookmarked != nil,
               !pendingArticles.contains(articleId),
               let originalIndex = articles.firstIndex(where: { $0.id == articleId }) else { return }
@@ -268,7 +276,7 @@ final class ArticlesViewModel: ObservableObject {
         } else if let isBookmarked {
             FiloAnalytics.track(isBookmarked ? "add_to_wishlist" : "remove_from_wishlist", parameters: ["article_id": articleId])
         }
-        applyState(optimistic, to: articleId)
+        applyState(optimistic, to: articleId, keepInList: keepInList)
         applyUnreadDelta(before: before, after: optimistic, subscriptionIds: subscriptionIds)
         do {
             let state: ArticleUserState
@@ -281,7 +289,7 @@ final class ArticlesViewModel: ObservableObject {
             } else {
                 return
             }
-            if requestFilters == filters { applyState(state, to: articleId) }
+            if requestFilters == filters { applyState(state, to: articleId, keepInList: keepInList) }
             applyUnreadDelta(before: optimistic, after: state, subscriptionIds: subscriptionIds)
         } catch {
             if requestFilters == filters {
@@ -296,9 +304,9 @@ final class ArticlesViewModel: ObservableObject {
         }
     }
 
-    private func applyState(_ state: ArticleUserState, to articleId: Int) {
+    private func applyState(_ state: ArticleUserState, to articleId: Int, keepInList: Bool = false) {
         guard let index = articles.firstIndex(where: { $0.id == articleId }) else { return }
-        let remainsInList = (!readingListOnly || state.inReadingList)
+        let remainsInList = keepInList || (!readingListOnly || state.inReadingList)
             && (!bookmarkedOnly || state.isBookmarked)
             && (readFilter == nil || state.isRead == readFilter)
         withAnimation(.easeOut(duration: 0.2)) {
@@ -570,6 +578,7 @@ struct ArticlesScreen: View {
                         { path.append(AppRoute.subscriptionDetail(subscriptionId)) }
                     },
                     onOpen: { open(article, external: false) },
+                    onOpenedInBrowser: { model.markOpened(article) },
                     onToggleRead: {
                         Task { await model.patchState(article.id, isRead: !article.userState.isRead) }
                     },
@@ -618,6 +627,7 @@ struct ArticlesScreen: View {
     private func open(_ article: ArticleListItem, external: Bool) {
         FiloAnalytics.track("select_item", parameters: ["article_id": article.id])
         guard let url = safeHttpURL(article.canonicalUrl) else { return }
+        model.markOpened(article)
         if external || model.settings?.openInBrowserByDefault == true {
             openURL(url)
         } else {

@@ -210,13 +210,14 @@ final class APIClient: Sendable {
         try await cachedGet("bootstrap", ttl: 30, "/api/v1/bootstrap")
     }
 
-    func updateSettings(theme: String? = nil, language: String? = nil, readableLanguages: [String]? = nil, articleSortOrder: String? = nil, openInBrowserByDefault: Bool? = nil) async throws -> UserSettings {
+    func updateSettings(theme: String? = nil, language: String? = nil, readableLanguages: [String]? = nil, articleSortOrder: String? = nil, openInBrowserByDefault: Bool? = nil, markReadOnOpen: Bool? = nil) async throws -> UserSettings {
         let json: [String: Any?] = [
             "theme": theme,
             "language": language,
             "readableLanguages": readableLanguages,
             "articleSortOrder": articleSortOrder,
             "openInBrowserByDefault": openInBrowserByDefault,
+            "markReadOnOpen": markReadOnOpen,
         ]
         let result: UserSettings = try await send("PATCH", "/api/v1/settings", json: json)
         await invalidateCaches()

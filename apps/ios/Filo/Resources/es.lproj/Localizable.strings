@@ -22,6 +22,7 @@
 "表示可能言語" = "Idiomas legibles";
 "原文のまま読む言語" = "Idiomas para leer en original";
 "記事の並び順" = "Orden de artículos";
+"開いた記事を既読にする" = "Marcar los artículos como leídos al abrirlos";
 "システムに合わせる" = "Sistema";
 "ライト" = "Claro";
 "ダーク" = "Oscuro";

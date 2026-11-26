@@ -150,6 +150,7 @@ struct UserSettings: Codable, Hashable {
     var readableLanguages: [String]
     var articleSortOrder: String
     var openInBrowserByDefault: Bool
+    var markReadOnOpen: Bool
     var createdAt: String
     var updatedAt: String
 }

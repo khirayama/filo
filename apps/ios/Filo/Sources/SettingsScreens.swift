@@ -107,6 +107,12 @@ struct SettingsScreen: View {
                     ("fetched_at_desc", L10n.string("取得日時が新しい順")),
                 ], label: "記事の並び順", minWidth: isDesktop ? 200 : nil)
             }
+            FiloCardRow("開いた記事を既読にする") {
+                FiloToggle(label: "開いた記事を既読にする", isOn: Binding(
+                    get: { self.settings?.markReadOnOpen ?? true },
+                    set: { value in Task { await update(markReadOnOpen: value) } },
+                ))
+            }
             FiloCardRow("リンクを常にブラウザで開く") {
                 FiloToggle(label: "リンクを常にブラウザで開く", isOn: Binding(
                     get: { self.settings?.openInBrowserByDefault ?? false },
@@ -215,7 +221,7 @@ struct SettingsScreen: View {
         isLoading = false
     }
 
-    private func update(theme: String? = nil, language: String? = nil, readableLanguages: [String]? = nil, articleSortOrder: String? = nil, openInBrowserByDefault: Bool? = nil) async {
+    private func update(theme: String? = nil, language: String? = nil, readableLanguages: [String]? = nil, articleSortOrder: String? = nil, openInBrowserByDefault: Bool? = nil, markReadOnOpen: Bool? = nil) async {
         let previous = settings
         if let current = previous {
             // Keep the screen and the app locale responsive while the server
@@ -226,6 +232,7 @@ struct SettingsScreen: View {
                 readableLanguages: readableLanguages ?? current.readableLanguages,
                 articleSortOrder: articleSortOrder ?? current.articleSortOrder,
                 openInBrowserByDefault: openInBrowserByDefault ?? current.openInBrowserByDefault,
+                markReadOnOpen: markReadOnOpen ?? current.markReadOnOpen,
                 createdAt: current.createdAt,
                 updatedAt: current.updatedAt,
             )
@@ -238,13 +245,15 @@ struct SettingsScreen: View {
                 language: language,
                 readableLanguages: readableLanguages,
                 articleSortOrder: articleSortOrder,
-                openInBrowserByDefault: openInBrowserByDefault
+                openInBrowserByDefault: openInBrowserByDefault,
+                markReadOnOpen: markReadOnOpen
             )
             if let theme { FiloAnalytics.track("settings_change", parameters: ["setting": "theme", "value": theme]) }
             if let language { FiloAnalytics.track("settings_change", parameters: ["setting": "language", "value": language]) }
             if let readableLanguages { FiloAnalytics.track("settings_change", parameters: ["setting": "readable_languages", "value": readableLanguages.count]) }
             if let articleSortOrder { FiloAnalytics.track("settings_change", parameters: ["setting": "article_sort_order", "value": articleSortOrder]) }
             if let openInBrowserByDefault { FiloAnalytics.track("settings_change", parameters: ["setting": "open_in_browser_by_default", "value": openInBrowserByDefault]) }
+            if let markReadOnOpen { FiloAnalytics.track("settings_change", parameters: ["setting": "mark_read_on_open", "value": markReadOnOpen]) }
             if let settings {
                 ThemeManager.shared.theme = settings.theme
                 TitleTranslationStore.shared.configure(

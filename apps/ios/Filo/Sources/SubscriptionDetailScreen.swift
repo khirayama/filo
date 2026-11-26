@@ -20,6 +20,7 @@ final class SubscriptionDetailViewModel: ObservableObject {
     @Published var isGone = false
     @Published var errorMessage: String?
     @Published var openInBrowserByDefault = false
+    @Published var markReadOnOpen = false
     @Published var isMarkingAllRead = false
     @Published var markAllReadNotice: String?
 
@@ -69,6 +70,7 @@ final class SubscriptionDetailViewModel: ObservableObject {
                 sort = selectedSort ?? settings.articleSortOrder
                 applyingDefaultSort = false
                 openInBrowserByDefault = settings.openInBrowserByDefault
+                markReadOnOpen = settings.markReadOnOpen
             }
             await reloadArticles()
         } catch let error as APIError where error.status == 404 {
@@ -131,7 +133,15 @@ final class SubscriptionDetailViewModel: ObservableObject {
 
     // Apply the change before the request so the row answers the tap at once;
     // the response then confirms it, and a failure puts the old state back.
-    func patchState(_ articleId: Int, isRead: Bool? = nil, inReadingList: Bool? = nil, isBookmarked: Bool? = nil) async {
+    // Opening an article from the list marks it read when the user wants that.
+    // The row stays where it is, so the list does not shift under the reader.
+    func markOpened(_ article: ArticleListItem) {
+        guard markReadOnOpen, !article.userState.isRead else { return }
+        Task { await patchState(article.id, isRead: true, keepInList: true) }
+    }
+
+    // `keepInList` leaves the row in place even when the filter would hide it.
+    func patchState(_ articleId: Int, isRead: Bool? = nil, inReadingList: Bool? = nil, isBookmarked: Bool? = nil, keepInList: Bool = false) async {
         guard isRead != nil || inReadingList != nil || isBookmarked != nil,
               !pendingArticles.contains(articleId),
               let originalIndex = articles.firstIndex(where: { $0.id == articleId }) else { return }
@@ -141,7 +151,7 @@ final class SubscriptionDetailViewModel: ObservableObject {
         defer { pendingArticles.remove(articleId) }
         errorMessage = nil
         let before = article.userState
-        applyState(before.applying(isRead: isRead, inReadingList: inReadingList, isBookmarked: isBookmarked), to: articleId)
+        applyState(before.applying(isRead: isRead, inReadingList: inReadingList, isBookmarked: isBookmarked), to: articleId, keepInList: keepInList)
         do {
             let state: ArticleUserState
             if let isRead {
@@ -153,7 +163,7 @@ final class SubscriptionDetailViewModel: ObservableObject {
             } else {
                 return
             }
-            if requestFilters == filters { applyState(state, to: articleId) }
+            if requestFilters == filters { applyState(state, to: articleId, keepInList: keepInList) }
         } catch {
             if requestFilters == filters {
                 if let index = articles.firstIndex(where: { $0.id == articleId }) {
@@ -166,10 +176,10 @@ final class SubscriptionDetailViewModel: ObservableObject {
         }
     }
 
-    private func applyState(_ state: ArticleUserState, to articleId: Int) {
+    private func applyState(_ state: ArticleUserState, to articleId: Int, keepInList: Bool = false) {
         guard let index = articles.firstIndex(where: { $0.id == articleId }) else { return }
         withAnimation(.easeOut(duration: 0.2)) {
-            if readFilter == nil || state.isRead == readFilter {
+            if keepInList || readFilter == nil || state.isRead == readFilter {
                 articles[index].userState = state
             } else {
                 articles.remove(at: index)
@@ -482,14 +492,8 @@ struct SubscriptionDetailScreen: View {
                             article: article,
                             selected: selectedArticle?.id == article.id,
                             showFeed: false,
-                            onOpen: {
-                                guard let url = safeHttpURL(article.canonicalUrl) else { return }
-                                if model.openInBrowserByDefault {
-                                    openURL(url)
-                                } else {
-                                    onOpenArticle(article)
-                                }
-                            },
+                            onOpen: { open(article, external: false) },
+                            onOpenedInBrowser: { model.markOpened(article) },
                             onToggleRead: {
                                 Task { await model.patchState(article.id, isRead: !article.userState.isRead) }
                             },
@@ -542,7 +546,13 @@ struct SubscriptionDetailScreen: View {
     }
 
     private func openSelected(external: Bool) {
-        guard let article = keyboardArticle(), let url = safeHttpURL(article.canonicalUrl) else { return }
+        guard let article = keyboardArticle() else { return }
+        open(article, external: external)
+    }
+
+    private func open(_ article: ArticleListItem, external: Bool) {
+        guard let url = safeHttpURL(article.canonicalUrl) else { return }
+        model.markOpened(article)
         if external || model.openInBrowserByDefault { openURL(url) } else { onOpenArticle(article) }
     }
 

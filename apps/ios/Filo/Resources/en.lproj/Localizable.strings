@@ -22,6 +22,7 @@
 "表示可能言語" = "Readable languages";
 "原文のまま読む言語" = "Languages to read in original";
 "記事の並び順" = "Article order";
+"開いた記事を既読にする" = "Mark articles read when opened";
 "システムに合わせる" = "System";
 "ライト" = "Light";
 "ダーク" = "Dark";

@@ -37,6 +37,8 @@ struct ArticleRowView: View {
     var showFeed = true
     var onOpenFeed: (() -> Void)? = nil
     var onOpen: (() -> Void)? = nil
+    // Called after the long-press menu opened the article in the browser.
+    var onOpenedInBrowser: (() -> Void)? = nil
     var onToggleRead: (() -> Void)? = nil
     var onToggleReadingList: (() -> Void)? = nil
     var onToggleBookmark: (() -> Void)? = nil
@@ -81,6 +83,7 @@ struct ArticleRowView: View {
             if let url = safeHttpURL(article.canonicalUrl) {
                 Button {
                     UIApplication.shared.open(url)
+                    onOpenedInBrowser?()
                 } label: {
                     Label { Text("ブラウザで開く") } icon: { Image(filoIcon: .externalLink) }
                 }
