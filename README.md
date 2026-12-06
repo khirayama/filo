@@ -35,7 +35,7 @@ Node.js のメジャーバージョンを合わせ、`npm install --global npm@1
 
 ```bash
 just install      # API / Web / Extension を lockfile どおりに npm ci
-just check        # 型検査、Web の lint、API / Web のテスト
+just check        # 型検査、Web の lint、API / Web / Extension のテスト
 just audit        # 開発用を含む npm 依存関係の脆弱性検査
 ```
 
@@ -57,6 +57,7 @@ Safari の翻訳動作とともに、この override が不要になったかを
 ```bash
 just api          # apps/api の dev server (http://localhost:8787)
 just web          # apps/web の dev server (http://localhost:5173)
+just extension    # apps/extension を開発ビルド (dist/)
 just simulator    # iOS シミュレータを起動して Device Hub を開く
 just ios          # iOS をビルドして起動中のシミュレータで起動
 just android      # Android をビルドしてエミュレータで起動

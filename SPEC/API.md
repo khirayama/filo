@@ -27,7 +27,7 @@ Content-Type: `application/json`
 
 - API で返す `id` は当面 integer をそのまま利用する
 - UI 上の主語は `subscription` としつつ、記事実体は `article` として返す
-- 記事詳細系 API は current user が対象 article の `feed` に対する `subscription` を1件以上持つ場合、または retained article の場合に利用可能とする
+- 記事単位の API は current user が対象 article の `feed` に対する `subscription` を1件以上持つ場合、または retained article の場合に利用可能とする
 - `PUT` は全置換、`PATCH` は部分更新として扱う
 - client は `X-Request-Id` を任意で送信してよく、server は request ごとに `requestId` を確定し response header `X-Request-Id` で返す
 - response header は `Cache-Control: no-store` を基本とする
@@ -453,45 +453,6 @@ the same effective read-state rules as `GET /api/v1/articles?read=false`.
 }
 ```
 
-### GET /api/v1/articles/{articleId}
-
-- current user が購読しておらず、かつ retained article でもない場合は `article_not_found` を返す
-- retained article では `subscriptionContext.subscriptionIds` と `subscriptionContext.tagIds` は空配列を返す
-- read API は副作用を持たず、article 実体更新は feed refresh job でのみ行う
-- この endpoint は主に iOS / Android の記事リーディング画面、および retained article の再参照に使う。Web 本体の詳細 route は前提にしない
-- リーディング実装は実際の Web ページを開くことを前提にしてよく、publisher への送客を損なわない
-
-```json
-{
-  "data": {
-    "id": 5501,
-    "title": "Post title",
-    "sourceLanguage": "en",
-    "canonicalUrl": "https://example.com/posts/123",
-    "author": "Author name",
-    "rssSummary": "Short summary",
-    "rssContentHtml": "<p>...</p>",
-    "publishedAt": "2026-05-10T22:00:00Z",
-    "fetchedAt": "2026-05-11T11:00:00Z",
-    "feed": {
-      "id": 8,
-      "title": "Example Tech Blog",
-      "siteUrl": "https://example.com",
-      "faviconUrl": "https://example.com/favicon.ico"
-    },
-    "subscriptionContext": {
-      "subscriptionIds": [14],
-      "tagIds": [3, 5]
-    },
-    "userState": {
-      "isRead": true,
-      "inReadingList": false,
-      "isBookmarked": true
-    }
-  }
-}
-```
-
 ## Article Contents (リーディングパート内部用)
 
 本文抽出はリーディングパートのためだけに行う。RSSリーダーパートの一覧・詳細では本文を扱わず、翻訳のエンドポイントは持たない(翻訳は各プラットフォーム / ブラウザの翻訳機能に委ねる)。
@@ -626,7 +587,7 @@ the same effective read-state rules as `GET /api/v1/articles?read=false`.
 
 ## Status & Manual Operations
 
-フィード取得はユーザーの明示操作で開始する（自動 cron 巡回は行わない）。enqueue 前に `feed_jobs` へ `pending` 行を記録して即応答する。client は `GET /api/v1/status` をポーリングし、`fetchJob` の確定で完了を検知する。翻訳はサーバーの責務ではないため、status にも現れない。
+フィード取得はユーザーの明示操作に加え、毎時 cron が due な active feed（購読者が1人以上いるもの）を取得する。ユーザー起点の処理は enqueue 前に `feed_jobs` へ `pending` 行を記録して即応答し、client は `GET /api/v1/status` をポーリングして `fetchJob` の確定で完了を検知する。cron 起点の取得は `feed_jobs` を作らない。翻訳はサーバーの責務ではないため、status にも現れない。
 
 ### GET /api/v1/status
 
@@ -648,7 +609,7 @@ the same effective read-state rules as `GET /api/v1/articles?read=false`.
 - refresh worker は `consecutive_failures` を更新し、`3` 回連続 `error` で `feeds.status=paused` に遷移させる
 - `error` 時の `nextFetchAfter` backoff は `60m -> 360m -> 1440m` とする
 - `success` と `not_modified` は成功扱いとし、`consecutive_failures=0` に reset する
-- `success` / `not_modified` 時の `nextFetchAfter` は feed 自身の投稿ペースから算出する（手動更新の連打防止クールダウンとして扱う）
+- `success` / `not_modified` 時の `nextFetchAfter` は feed 自身の投稿ペースから算出する（毎時 cron の巡回時刻と、手動更新の連打を無駄打ちにしないクールダウンの両方に使う）
   - 直近 `20` 件の `published_at` の連続間隔の中央値を基準に `60m`〜`1440m` にクランプし、最新記事からの経過時間の半分を下限として併用する
   - `published_at` を持つ記事が `4` 件未満の場合のみ、`success` は `now+60m`、`not_modified` は `now+120m` にフォールバックする
 - worker は処理開始時に `feed_jobs` を `running`、確定時に `completed | failed` にする。`success/not_modified` は `completed`、fetch error・feed 削除済み・一括 refresh の paused skip は `failed` とする

@@ -42,15 +42,15 @@ Vars（`wrangler.jsonc`）:
 
 - `ADMIN_BETTER_AUTH_USER_IDS`: `/api/v1/admin/*` を呼べる Better Auth user id のカンマ区切り。admin 判定はこれ一本で行う
 - `APP_ENV`: `development` または `production`。health endpoint の環境確認にも使う
-- `CORS_ALLOWED_ORIGINS`: 環境ごとのWebとChrome Extensionのoriginをカンマ区切りで指定する。localの2 Web originに加え、developmentではunpacked / 一時読み込みの Extension origin（`chrome-extension://` `moz-extension://` `safari-web-extension://`）を許可する
-- `BETTER_AUTH_TRUSTED_ORIGINS`: Web の許可 origin。モバイルの custom scheme は許可しない
+- `CORS_ALLOWED_ORIGINS`: 環境ごとの Web と Browser Extension の origin をカンマ区切りで指定する。local の 2 Web origin に加え、development では unpacked / 一時読み込みの Extension origin（`chrome-extension://` `moz-extension://` `safari-web-extension://`）を許可する。production は Web の origin のみで、Extension を公開した時点でその公開 origin を追加する
+- `BETTER_AUTH_TRUSTED_ORIGINS`: Web の許可 origin。モバイルの custom scheme は許可しない。Extension を公開した時点で、`CORS_ALLOWED_ORIGINS` と同じ Extension origin を追加する
 - `MAIL_FROM`: パスワードリセットメールの送信元
 
 Secrets（`wrangler secret put`）:
 
 - `BETTER_AUTH_SECRET`: Better Auth の署名・暗号化用 secret
 - `RESEND_API_KEY`: パスワードリセットメール配送用の Resend API key
-- `CURSOR_SECRET`: pagination cursor の HMAC 鍵
+- `CURSOR_SECRET`: pagination cursor の HMAC 鍵。旧環境との互換のため API は `CURSOR_SIGNING_KEY` も読みますが、新しく設定する場合はこちらを使います
 
 secret は Git にコミットしない。ローカルは `.dev.vars`（`.dev.vars.example` を複製）を使う。
 
@@ -80,7 +80,7 @@ HTTP / API:
 - OPML import file size: max `1MB`、outline 件数: max `2000`、失敗要約の保存件数: max `50`
 - response header は `Cache-Control: no-store` を既定とする
 - client へ返す記事 URL、サイト URL、favicon URL は http(s) のみとし、Web / Extension / iOS / Android でも開く直前に同じ検証を行う
-- CORS のdevelopment環境は `http://localhost:5173` と `http://127.0.0.1:5173`、production環境は `https://filoreader.app` と `https://filo-web.pages.dev` を許可する
+- CORS の development 環境は `http://localhost:5173` と `http://127.0.0.1:5173`、production 環境は `https://filoreader.app` と `https://filo-web.pages.dev` を許可する。Extension を公開した時点で production にもその origin を追加する
 
 feed fetch:
 
@@ -107,7 +107,7 @@ npm run db:migrate:remote           # placeholder のままなら script が止�
 npm run deploy:production
 ```
 
-`BETTER_AUTH_SECRET`、`RESEND_API_KEY`、`CURSOR_SIGNING_KEY` などCloudflare
+`BETTER_AUTH_SECRET`、`RESEND_API_KEY`、`CURSOR_SECRET` などCloudflare
 ダッシュボードで管理するproduction固有の変数は、`npm run deploy:production`
 が `--keep-vars` を使って保持するため、production設定に登録した値を別途Gitへ保存しない。
 
@@ -140,7 +140,7 @@ cron（毎時）は due な active feed の refresh、失敗した account delet
 
 ユーザー起点の fetch は enqueue 前に `feed_jobs`（`user_id + feed_id`）へ `pending` 行を記録し、worker が `running -> completed | failed` へ確定する。status 画面はこのジョブ状態を購読行ごとに可視化する。
 
-- 起動経路は 4 つだけ: 新規購読（`initial`）、手動更新（`refresh`）、初回失敗リトライ（`retry_initial`）、停止中 feed の単体更新（`manual_recovery`）
+- 起動経路は 4 つ: 新規購読（`initial`）、手動更新（`refresh`）、初回失敗リトライ（`retry_initial`）、停止中 feed の単体更新（`manual_recovery`）。これに加えて毎時 cron が due な active feed を reason=`refresh` で投入する（`feed_jobs` は作らない）
 - `feedId` 単位で実行する。1 メッセージがその feed を待つ全ユーザーの行を確定させる
 - `http_etag` / `http_last_modified` による条件付き fetch を行う
 - 新着記事は `feed_id + dedupe_key` で upsert する

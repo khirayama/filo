@@ -385,7 +385,7 @@
       <span class="ol-note">ユーザー操作 → Queue → HTTP → D1</span>
     </summary>
     <div class="ol-children">
-      <div class="ol-item"><a href="#a-trigger">A-1 トリガー</a><span class="ol-desc">新規購読 / 手動更新 / 初回リトライ の3つだけ</span></div>
+      <div class="ol-item"><a href="#a-trigger">A-1 トリガー</a><span class="ol-desc">新規購読 / 手動更新 / 初回リトライ / 停止中 feed / 毎時 cron</span></div>
       <div class="ol-item"><a href="#a-http">A-2 HTTP 取得</a><span class="ol-desc">条件付きGET、SSRF ガード、リダイレクト追従</span></div>
       <div class="ol-item"><a href="#a-store">A-3 パースと保存</a><span class="ol-desc">dedupe_key で重複排除、最大200件/フィード</span></div>
       <div class="ol-item"><a href="#a-interval">A-4 次回取得タイミング</a><span class="ol-desc">フィードの投稿ペースから 1時間〜1日を算出</span></div>
@@ -448,7 +448,7 @@
 <div class="phase" id="fetch">
   <div class="phase-header" id="a-trigger">
     <div class="phase-num" style="background:rgba(99,102,241,0.15);color:var(--accent);">A-1</div>
-    <div class="phase-title">トリガー <span class="badge manual">Manual</span></div>
+    <div class="phase-title">トリガー <span class="badge manual">Manual</span> <span class="badge cron">Cron</span></div>
     <span class="phase-file">routes/subscriptions.ts · routes/status.ts</span>
   </div>
   <div class="phase-body">
@@ -583,8 +583,8 @@
   </div>
   <div class="phase-body">
     <p>
-      <code>next_fetch_after</code> は「次にこのフィードを取りに行く価値が出る時刻」。更新は手動なので、これは自動巡回の間隔ではなく
-      <strong>更新ボタンの連打を無駄打ちにしないためのクールダウン</strong>として働く。値はフィード自身の投稿ペースから決まる。
+      <code>next_fetch_after</code> は「次にこのフィードを取りに行く価値が出る時刻」。毎時の cron がどのフィードを巡回するかを決める間隔であり、
+      <strong>更新ボタンの連打を無駄打ちにしないためのクールダウン</strong>としても働く。値はフィード自身の投稿ペースから決まる。
     </p>
     <ol class="steps">
       <li>

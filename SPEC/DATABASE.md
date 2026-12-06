@@ -158,7 +158,7 @@ account deletion 専用:
 - `tagId` フィルタは `subscription_tags` 経由で適用する
 - retained article は `subscriptionContext` を持たないため、`readingList/bookmarked` と `tagId` の複合条件では返さない
 - `readingList` / `bookmarked` は対応する `article_user_collections.kind` membership がなければ `false` とみなす
-- 記事詳細取得時は current user の `subscriptions` 存在確認を行い、未購読でも retained article なら参照を許可する
+- 記事本文・記事状態 API は current user の `subscriptions` 存在確認を行い、未購読でも retained article なら参照を許可する
 - `read=false` の一覧は retained article を含めない
 - `published_at` が `NULL` の記事は `published_at_desc` で末尾に寄せ、同順位では `id DESC` を使う
 - タグ一覧と購読一覧は `sort_order ASC, id ASC` で返す

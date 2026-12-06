@@ -13,7 +13,7 @@
 ## Architecture Overview
 
 - Auth は Better Auth（メールアドレス・パスワード）、メール配送は Resend、API は Cloudflare Workers、Database は Cloudflare D1 を利用する。
-- Feed refresh はユーザーの明示操作で開始し、Queue の完了を status API で確認する。
+- Feed refresh はユーザーの明示操作と毎時 cron で開始する。ユーザー起点の処理は Queue の完了を status API で確認する。
 - iOS の status ポーリングは、記事一覧が画面に表示されていて、かつアプリがアクティブな間だけ行う。設定や読み上げブラウザが上に積まれた間は止める。
 - 翻訳はクライアント端末内で実行し、API は翻訳を生成・保存しない。
 - iOS、Android、Web は購読管理と RSS 記事一覧を提供する。Web のリーディング機能は Browser Extension と連携する。
