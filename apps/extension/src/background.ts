@@ -1,4 +1,5 @@
 import { api, ExtensionApiError } from "./api";
+import { SIGNED_IN_KEY } from "./auth";
 import { speech, type SpeakOptions } from "./speech";
 import { safeHttpUrl } from "./url";
 import { normalizeLanguage, SUPPORTED_LANGUAGES, translate, type SupportedLanguage } from "../../web/src/lib/messages";
@@ -48,8 +49,7 @@ function updateState(update: (state: ReaderState) => ReaderState): Promise<Reade
   return next;
 }
 
-async function loadSettings(): Promise<ReaderSettings> {
-  const value = (await chrome.storage.local.get(READER_SETTINGS_KEY))[READER_SETTINGS_KEY] as Partial<ReaderSettings> | undefined;
+function settingsFromStored(value: Partial<ReaderSettings> | undefined): ReaderSettings {
   return {
     targetLanguage: typeof value?.targetLanguage === "string" && value.targetLanguage ? value.targetLanguage : uiLanguage,
     rate: typeof value?.rate === "number" && Number.isFinite(value.rate) ? clampRate(value.rate) : 1,
@@ -57,11 +57,24 @@ async function loadSettings(): Promise<ReaderSettings> {
   };
 }
 
+async function loadSettings(): Promise<ReaderSettings> {
+  const value = (await chrome.storage.local.get(READER_SETTINGS_KEY))[READER_SETTINGS_KEY] as Partial<ReaderSettings> | undefined;
+  return settingsFromStored(value);
+}
+
 async function saveSettings(patch: Partial<ReaderSettings>): Promise<ReaderSettings> {
-  const next = { ...await loadSettings(), ...patch };
-  next.rate = clampRate(next.rate);
+  const stored = (await chrome.storage.local.get(READER_SETTINGS_KEY))[READER_SETTINGS_KEY] as Partial<ReaderSettings> | undefined;
+  // Merge over the stored partial, not the defaulted settings: writing a
+  // defaulted targetLanguage here would replace the account language with the
+  // browser's UI language whenever only the rate or voice changed.
+  const next: Partial<ReaderSettings> = { ...stored, ...patch };
+  if (typeof next.rate === "number") next.rate = clampRate(next.rate);
+  // Changing the reading language returns the voice to automatic.
+  if (patch.targetLanguage !== undefined && patch.targetLanguage !== stored?.targetLanguage && patch.voiceName === undefined) {
+    next.voiceName = null;
+  }
   await chrome.storage.local.set({ [READER_SETTINGS_KEY]: next });
-  return next;
+  return settingsFromStored(next);
 }
 
 function clampRate(value: number): number {
@@ -359,33 +372,32 @@ async function play(tabId: number, kind: CaptureKind, fallbackText?: CapturedTex
   playbackTabId = tabId;
   speech.stop();
   keepAlive(true);
-  const tab = await chrome.tabs.get(tabId).catch(() => null);
-  if (token !== playToken) return;
-  if (!tab) {
-    await setPlayback(token, null, "読み上げできるページがありません。");
-    if (token === playToken) playbackTabId = null;
-    keepAlive(false);
-    return;
-  }
-  playbackPage = tab.url ? { url: tab.url, kind, savedArticleId: null, article: knownArticle } : null;
-  let [state, settings] = await Promise.all([readState(), loadSettings()]);
-  if (token !== playToken) return;
-  if (state.session?.tabId === tabId && !state.session.pageUrl && tab.url && tab.status === "complete") {
-    state = await registerSessionPage(tabId, tab.url);
-  }
-  const sessionItem = state.session?.tabId === tabId && tab.url
-    ? sessionPageItem(state.session, tab.url) ?? { articleId: 0, url: tab.url, title: tab.title || tab.url, feedTitle: "", isRead: false }
-    : knownArticle && tab.url && articleUrlKey(knownArticle.url) === articleUrlKey(tab.url) ? knownArticle : null;
-  const articleId = kind === "page" && sessionItem && sessionItem.articleId > 0 ? sessionItem.articleId : null;
-  const playback: ReaderPlayback = {
-    tabId,
-    title: tab.title || sessionItem?.title || tab.url || "",
-    kind,
-    status: "preparing",
-    untranslated: false,
-  };
-  await setPlayback(token, playback);
   try {
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (token !== playToken) return;
+    if (!tab) {
+      await setPlayback(token, null, "読み上げできるページがありません。");
+      return;
+    }
+    playbackPage = tab.url ? { url: tab.url, kind, savedArticleId: null, article: knownArticle } : null;
+    let [state, settings] = await Promise.all([readState(), loadSettings()]);
+    if (token !== playToken) return;
+    if (state.session?.tabId === tabId && !state.session.pageUrl && tab.url && tab.status === "complete") {
+      state = await registerSessionPage(tabId, tab.url);
+    }
+    const sessionItem = state.session?.tabId === tabId && tab.url
+      ? sessionPageItem(state.session, tab.url) ?? { articleId: 0, url: tab.url, title: tab.title || tab.url, feedTitle: "", isRead: false }
+      : knownArticle && tab.url && articleUrlKey(knownArticle.url) === articleUrlKey(tab.url) ? knownArticle : null;
+    const articleId = kind === "page" && sessionItem && sessionItem.articleId > 0 ? sessionItem.articleId : null;
+    const playback: ReaderPlayback = {
+      tabId,
+      title: tab.title || sessionItem?.title || tab.url || "",
+      kind,
+      status: "preparing",
+      untranslated: false,
+    };
+    await setPlayback(token, playback);
+
     const captured = await captureText(tabId, kind, articleId).catch((cause) => {
       if (fallbackText) return fallbackText;
       throw cause;
@@ -412,7 +424,7 @@ async function play(tabId: number, kind: CaptureKind, fallbackText?: CapturedTex
     if (completedArticleId !== null) await markRead(completedArticleId);
   } catch (cause) {
     if (token !== playToken || cause instanceof PlaybackCancelled) return;
-    await setPlayback(token, null, errorText(cause));
+    await setPlayback(token, null, errorText(cause)).catch(() => undefined);
   } finally {
     if (token === playToken) { playbackTabId = null; playbackPage = null; keepAlive(false); }
   }
@@ -433,6 +445,15 @@ async function stop(): Promise<void> {
 async function openInSession(previous: ReaderSession | null, items: ReaderItem[], index: number): Promise<void> {
   const item = items[index];
   if (!item) return;
+  // Selecting the article that is already showing must not reload the tab or
+  // stop playback (the apps treat it as a no-op).
+  if (previous && previous.index === index) {
+    const currentTab = await chrome.tabs.get(previous.tabId).catch(() => null);
+    if (currentTab?.url && articleUrlKey(currentTab.url) === articleUrlKey(item.url)) {
+      await chrome.tabs.update(previous.tabId, { active: true }).catch(() => undefined);
+      return;
+    }
+  }
   const { playback } = await readState();
   if (previous && playback?.tabId === previous.tabId) await stop();
   // Leaving an article moves it to read, like the apps' previous / next.
@@ -516,7 +537,11 @@ async function startFromWeb(command: Extract<ReaderCommand, { type: "startFromWe
   const currentTab = await chrome.tabs.get(tabId).catch(() => null);
   if (currentTab?.status === "complete" && currentTab.url) await registerSessionPage(tabId, currentTab.url);
   if (command.autoplay) {
-    void waitForTabComplete(tabId).then((open) => open ? play(tabId, "page") : undefined);
+    // A stop before the tab finishes loading must cancel this pending start.
+    const generation = playToken;
+    void waitForTabComplete(tabId).then((open) => {
+      if (open && playToken === generation) void play(tabId, "page");
+    });
   }
 }
 
@@ -543,9 +568,23 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   });
 });
 
+// Signing out (explicitly or after a 401) must not leave the previous
+// account's reading session or playback available to the next account.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !(SIGNED_IN_KEY in changes) || changes[SIGNED_IN_KEY]?.newValue === true) return;
+  void (async () => {
+    await stop();
+    await updateState((state) => ({ ...state, session: null, playback: null, error: null }));
+  })();
+});
+
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
-  if (change.status === "loading" || change.url) {
-    if (playbackTabId === tabId) void stop();
+  // A same-page hash move is not a navigation; only a new document stops
+  // playback. The native readers behave the same way.
+  const navigatedAway = change.url !== undefined
+    && (playbackPage === null || pageKey(change.url) !== pageKey(playbackPage.url));
+  if (playbackTabId === tabId && (change.status === "loading" || navigatedAway)) {
+    void stop();
   } else if (change.status === "complete" && tab.url) {
     void registerSessionPage(tabId, tab.url);
   }

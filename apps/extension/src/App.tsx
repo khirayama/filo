@@ -71,6 +71,7 @@ const SHORTCUTS = [
   "J  次の記事",
   "K  前の記事",
   "S  リーディングリストに追加",
+  "V  元記事を開く",
   "Esc  ポップアップを閉じる",
   "?  ショートカット一覧を表示",
 ];
@@ -163,7 +164,17 @@ export function App() {
       return;
     }
     void loadReadingList();
-    void api.getSettings().then((account) => setLanguage(account.language), () => undefined);
+    void api.getSettings().then((account) => {
+      setLanguage(account.language);
+      // The account's display language is the default reading language until
+      // the user picks one in the popup.
+      void chrome.storage.local.get(READER_SETTINGS_KEY).then((stored) => {
+        const persisted = stored[READER_SETTINGS_KEY] as Partial<ReaderSettings> | undefined;
+        if (!persisted?.targetLanguage) {
+          void send({ type: "setSettings", settings: { targetLanguage: account.language } }).catch(() => undefined);
+        }
+      });
+    }, () => undefined);
   }, [isSignedIn, loadReadingList]);
 
   // Keep the list's read marks in step with the reading session.
@@ -198,6 +209,11 @@ export function App() {
       const article = pageArticleKey ? items.find((item) => articleUrlKey(item.url) === pageArticleKey) : undefined;
       run({ type: "play", tabId: activeTab.id, kind: "page", article });
     }
+  };
+
+  const openOriginal = () => {
+    const url = currentArticle?.url ?? activeTab?.url;
+    if (url) void chrome.tabs.create({ url });
   };
 
   const readSelection = () => {
@@ -295,6 +311,9 @@ export function App() {
       } else if (key === "s") {
         event.preventDefault();
         void addCurrentPage();
+      } else if (key === "v") {
+        event.preventDefault();
+        openOriginal();
       }
     };
     window.addEventListener("keydown", onKeyDown);

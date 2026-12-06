@@ -64,7 +64,13 @@ export async function refreshToken(): Promise<string | null> {
     await chrome.storage.local.remove(SIGNED_IN_KEY);
     return null;
   }
-  const response = await fetch(`${API_BASE_URL}/api/auth/get-session`, { headers: { Authorization: `Bearer ${current}` } });
+  // Bound the startup check so an offline or stalled network cannot keep the
+  // popup on "checking" instead of letting the user read the current page.
+  const timeoutSignal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(5_000) : undefined;
+  const response = await fetch(`${API_BASE_URL}/api/auth/get-session`, {
+    headers: { Authorization: `Bearer ${current}` },
+    signal: timeoutSignal,
+  });
   // A server or rate-limit error says nothing about the session; keep it.
   if (!response.ok && response.status !== 401) return current;
   const session = await response.json().catch(() => null) as { session?: unknown; user?: unknown } | null;
