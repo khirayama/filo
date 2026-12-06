@@ -148,6 +148,8 @@ struct ArticleRowView: View {
                 .opacity(hovered || selected ? 0 : 1)
                 actions
                     .opacity(hovered || selected ? 1 : 0)
+                    // Invisible actions must not keep a hit area over the date.
+                    .allowsHitTesting(hovered || selected)
             }
             .frame(minWidth: 44, alignment: .trailing)
         }

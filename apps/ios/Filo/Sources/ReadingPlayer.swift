@@ -419,8 +419,18 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
 
     private func beginSpeaking(_ text: String, language: String?) {
         synthesizer.stopSpeaking(at: .immediate)
+        let nextChunks = Self.split(text)
+        // Starting playback with nothing to say would hold the audio session
+        // and show "playing" forever because no finish callback arrives.
+        guard !nextChunks.isEmpty else {
+            isPreparing = false
+            isPlaying = false
+            setAudioSessionActive(false)
+            errorMessage = L10n.string("本文を抽出できませんでした。")
+            return
+        }
         speechLanguage = language
-        chunks = Self.split(text)
+        chunks = nextChunks
         chunkIndex = 0
         isPreparing = false
         isPlaying = true

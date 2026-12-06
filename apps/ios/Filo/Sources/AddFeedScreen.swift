@@ -63,16 +63,19 @@ struct AddFeedScreen: View {
         .task {
             tags = (try? await APIClient.shared.listTags()) ?? []
         }
-        // Follow the first fetch so the card shows how it ended.
-        .task(id: created?.id) {
+        // Follow the first fetch so the card shows how it ended. The key
+        // includes the status so a retry (same id, fetching again) restarts it.
+        .task(id: created.map { "\($0.id):\($0.initialFetchStatus)" }) {
             guard let id = created?.id else { return }
             for _ in 0 ..< 60 {
                 guard created?.initialFetchStatus == "fetching" else { return }
                 do { try await Task.sleep(for: .seconds(3)) } catch { return }
                 if let next = try? await APIClient.shared.getSubscription(id), next.initialFetchStatus != "fetching" {
-                    created = next
+                    // Side effects first: setting `created` changes the task id
+                    // and cancels this task.
                     await APIClient.shared.invalidateFeedData()
                     await onCreated()
+                    created = next
                     return
                 }
             }

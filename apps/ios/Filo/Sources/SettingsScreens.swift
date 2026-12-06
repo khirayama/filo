@@ -240,7 +240,7 @@ struct SettingsScreen: View {
         if let language { languageManager.language = language }
         if let theme { ThemeManager.shared.theme = theme }
         do {
-            settings = try await APIClient.shared.updateSettings(
+            let updated = try await APIClient.shared.updateSettings(
                 theme: theme,
                 language: language,
                 readableLanguages: readableLanguages,
@@ -248,6 +248,23 @@ struct SettingsScreen: View {
                 openInBrowserByDefault: openInBrowserByDefault,
                 markReadOnOpen: markReadOnOpen
             )
+            // Another setting may have been changed while this request was in
+            // flight. Take only the fields this request sent so a late response
+            // cannot undo the other change.
+            if let current = settings {
+                settings = UserSettings(
+                    theme: theme ?? current.theme,
+                    language: language ?? current.language,
+                    readableLanguages: readableLanguages ?? current.readableLanguages,
+                    articleSortOrder: articleSortOrder ?? current.articleSortOrder,
+                    openInBrowserByDefault: openInBrowserByDefault ?? current.openInBrowserByDefault,
+                    markReadOnOpen: markReadOnOpen ?? current.markReadOnOpen,
+                    createdAt: updated.createdAt,
+                    updatedAt: updated.updatedAt,
+                )
+            } else {
+                settings = updated
+            }
             if let theme { FiloAnalytics.track("settings_change", parameters: ["setting": "theme", "value": theme]) }
             if let language { FiloAnalytics.track("settings_change", parameters: ["setting": "language", "value": language]) }
             if let readableLanguages { FiloAnalytics.track("settings_change", parameters: ["setting": "readable_languages", "value": readableLanguages.count]) }

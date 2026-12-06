@@ -81,6 +81,21 @@ final class SubscriptionDetailViewModel: ObservableObject {
         isLoading = false
     }
 
+    // Returning from the reading browser or another screen: pick up changed
+    // settings, tags and read state without replacing the visible rows with a
+    // spinner.
+    func refreshAfterReturn() async {
+        if let next = try? await APIClient.shared.getSubscription(subscriptionId) {
+            subscription = next
+        }
+        allTags = (try? await APIClient.shared.listTags()) ?? allTags
+        if let settings = try? await APIClient.shared.getSettings() {
+            openInBrowserByDefault = settings.openInBrowserByDefault
+            markReadOnOpen = settings.markReadOnOpen
+        }
+        await reloadArticles()
+    }
+
     func reloadArticles() async {
         invalidateArticleRequests()
         let currentGeneration = articleGeneration
@@ -398,6 +413,8 @@ struct SubscriptionDetailScreen: View {
             if !didLoad {
                 await model.load()
                 if !Task.isCancelled { didLoad = true }
+            } else {
+                await model.refreshAfterReturn()
             }
         }
         .task(id: model.subscription?.initialFetchStatus) { await model.followInitialFetch() }

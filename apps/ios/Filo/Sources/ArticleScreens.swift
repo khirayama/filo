@@ -396,9 +396,13 @@ struct ArticlesScreen: View {
         .onAppear {
             isKeyboardFocused = true
             // load() covers the first appearance. On every return, pick up what
-            // the screens above changed without racing that load.
+            // the screens above changed without racing that load. The reading
+            // screen marks articles read on the server, so the rows must reload too.
             if model.settings != nil {
-                Task { await model.refreshAppData() }
+                Task {
+                    await model.refreshAppData()
+                    await model.reloadArticles()
+                }
             }
         }
         .task {

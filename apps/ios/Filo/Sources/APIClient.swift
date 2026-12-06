@@ -409,7 +409,10 @@ final class APIClient: Sendable {
 
     func deletionStatus(token: String?) async throws -> DeletionStatus {
         if let token {
-            let encoded = token.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? token
+            // Percent-encode as an RFC 3986 unreserved value; .urlQueryAllowed
+            // leaves +, & and = untouched, which would break the query.
+            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+            let encoded = token.addingPercentEncoding(withAllowedCharacters: allowed) ?? token
             let data = try await request("GET", "/api/v1/account/deletion-status?deletionToken=\(encoded)", authorized: false)
             return try JSONDecoder().decode(DataEnvelope<DeletionStatus>.self, from: data).data
         }
