@@ -4,6 +4,7 @@ import { useApi } from "../api/useApi";
 import { AppShell } from "../components/AppShell";
 import { useAppData } from "../components/AppDataContext";
 import { Button, ErrorBox } from "../components/ui";
+import { errorMessage } from "../lib/messages";
 import { trackEvent } from "../lib/analytics";
 import { useBackOr } from "../lib/navigation";
 
@@ -12,7 +13,7 @@ export function AddArticlePage() {
   const navigate = useNavigate();
   const goBack = useBackOr("/articles");
   const [searchParams] = useSearchParams();
-  const { refreshUnreadCounts, t } = useAppData();
+  const { refreshUnreadCounts, language, t } = useAppData();
   const [url, setUrl] = useState(() => searchParams.get("url") ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +34,7 @@ export function AddArticlePage() {
       await refreshUnreadCounts({ force: true });
       navigate("/articles?readingList=1", { replace: true });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(errorMessage(cause, language));
     } finally {
       setIsSubmitting(false);
     }

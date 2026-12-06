@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { authClient } from "../auth-client";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../api/useApi";
 import type { OpmlImportJob, Settings } from "../api/types";
@@ -30,7 +29,6 @@ export function SettingsPage() {
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pollRef = useRef<number | null>(null);
-  const signOut = () => authClient.signOut();
 
   useEffect(() => {
     return () => {
@@ -259,7 +257,7 @@ export function SettingsPage() {
 
               <SettingSection title={t("セッション")}>
                 <div className="fl-card-row" style={{ justifyContent: "flex-start" }}>
-                  <Button onClick={() => { void signOut().then(() => navigate("/sign-in")); }}>{t("サインアウト")}</Button>
+                  <Button onClick={() => navigate("/sign-out")}>{t("サインアウト")}</Button>
                 </div>
               </SettingSection>
 
