@@ -483,7 +483,7 @@ export const articleRoutes = new Hono<AppContext>()
     });
   })
   .get("/", async (c) => {
-    const cursorSecret = c.env.CURSOR_SIGNING_KEY ?? c.env.CURSOR_SECRET;
+    const cursorSecret = c.env.CURSOR_SECRET ?? c.env.CURSOR_SIGNING_KEY;
     const user = c.get("user");
     let limit: number;
     try {

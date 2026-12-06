@@ -4,7 +4,7 @@ import { discoverFeed } from "../src/lib/discovery";
 import { dedupeKeyFor, discoverFeedUrlsInHtml, parseFeed } from "../src/lib/feed";
 import { canonicalizeFeedUrl, canonicalizeUrl, safeCanonicalUrl, safeFetch, safeHttpUrl } from "../src/lib/net";
 import { buildOpml, parseOpml } from "../src/lib/opml";
-import { htmlToText, normalizeTagName, previewFrom } from "../src/lib/util";
+import { htmlToText, normalizeTagName, parseId, previewFrom } from "../src/lib/util";
 
 describe("cursor", () => {
   it("round-trips and detects tampering", async () => {
@@ -328,5 +328,11 @@ describe("util", () => {
     expect(previewFrom("  hello\n world  ")).toBe("hello world");
     expect(previewFrom("x".repeat(300))?.length).toBe(201);
     expect(previewFrom("")).toBeNull();
+  });
+  it("rejects ids that cannot be represented exactly", () => {
+    expect(parseId("42")).toBe(42);
+    expect(() => parseId("-1")).toThrow();
+    expect(() => parseId("1.5")).toThrow();
+    expect(() => parseId("99999999999999999999")).toThrow();
   });
 });

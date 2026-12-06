@@ -22,7 +22,11 @@ export function isoOffset(minutes: number, from = Date.now()): string {
 
 export function parseId(raw: string): number {
   if (!/^\d+$/.test(raw)) throw new ApiError(400, "validation_error", "invalid id");
-  return Number(raw);
+  const id = Number(raw);
+  // Long digit strings pass the pattern but lose precision as numbers; reject
+  // them instead of querying with a rounded id.
+  if (!Number.isSafeInteger(id)) throw new ApiError(400, "validation_error", "invalid id");
+  return id;
 }
 
 export function parseLimit(raw: string | undefined): number {

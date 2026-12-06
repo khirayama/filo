@@ -10,6 +10,9 @@ export interface Env {
   APP_PUBLIC_URL?: string;
   BETTER_AUTH_TRUSTED_ORIGINS?: string;
   CURSOR_SECRET: string;
+  // Legacy alias from earlier deployments. New environments should set
+  // CURSOR_SECRET; the API keeps reading this only so existing ones continue
+  // to verify their cursors.
   CURSOR_SIGNING_KEY?: string;
   ADMIN_BETTER_AUTH_USER_IDS?: string;
   CORS_ALLOWED_ORIGINS: string;
