@@ -15,7 +15,7 @@ object ErrorMessages {
         "internal_error" to "サーバーエラーが発生しました。時間をおいて再試行してください。",
         "rate_limited" to "操作が混み合っています。少し待ってから再試行してください。",
         "subscription_already_exists" to "このフィードはすでに購読しています。",
-        "subscription_not_found" to "購読が見つかりません。",
+        "subscription_not_found" to "購読が見つかりません",
         "tag_already_exists" to "同じ名前のタグがすでにあります。",
         "tag_not_found" to "タグが見つかりません。",
         "article_not_found" to "記事が見つかりません。",

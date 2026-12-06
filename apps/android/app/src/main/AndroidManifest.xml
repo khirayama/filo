@@ -20,8 +20,10 @@
         android:theme="@style/Theme.Filo">
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Filo">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

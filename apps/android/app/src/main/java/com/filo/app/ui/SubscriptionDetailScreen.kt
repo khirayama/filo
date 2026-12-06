@@ -37,7 +37,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -390,15 +390,15 @@ fun SubscriptionDetailScreen(
     }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+    Box(modifier = Modifier.fillMaxSize().onKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed ||
-            showRename || showFeedUrl || showUnsubscribe || showMarkAllConfirm || subscriptionActionsMenuOpen || showShortcutHelp) return@onPreviewKeyEvent false
+            showRename || showFeedUrl || showUnsubscribe || showMarkAllConfirm || subscriptionActionsMenuOpen || showShortcutHelp) return@onKeyEvent false
         if (event.isShiftPressed && event.key == Key.A) {
             if (event.nativeKeyEvent.repeatCount == 0 && markAllUpToArticleId != null) showMarkAllConfirm = true
-            return@onPreviewKeyEvent true
+            return@onKeyEvent true
         }
         val navigation = event.key == Key.J || event.key == Key.K || event.key == Key.DirectionDown || event.key == Key.DirectionUp
-        if (event.nativeKeyEvent.repeatCount > 0 && !navigation) return@onPreviewKeyEvent false
+        if (event.nativeKeyEvent.repeatCount > 0 && !navigation) return@onKeyEvent false
         if (navigation) {
             if (articles.isNotEmpty()) {
                 val visibleIds = listState.layoutInfo.visibleItemsInfo.map { it.key }.toSet()

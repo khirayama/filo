@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -439,7 +441,7 @@ fun FiloChip(
             .clip(CircleShape)
             .background(if (active) colors.accentSoft else Color.Transparent)
             .border(1.dp, if (active) colors.accent.copy(alpha = 0.45f) else colors.border, CircleShape)
-            .clickable(role = Role.Checkbox, onClick = onClick)
+            .selectable(selected = active, role = Role.Checkbox, onClick = onClick)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -462,7 +464,7 @@ fun FiloSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: Stri
     Box(
         modifier = Modifier
             .size(width = 48.dp, height = Filo.TouchTarget)
-            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .semantics { label?.let { contentDescription = it } },
         contentAlignment = Alignment.CenterEnd,
     ) {

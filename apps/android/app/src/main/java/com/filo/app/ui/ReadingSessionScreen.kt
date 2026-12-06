@@ -51,7 +51,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -427,6 +427,14 @@ class ReadingPlayerController(
             }
             chunkIndex = 0
             isPreparing = false
+            if (chunks.isEmpty()) {
+                errorMessage = AppText("本文を抽出できませんでした。")
+                return@launch
+            }
+            if (!ttsReady) {
+                errorMessage = AppText("音声の準備ができていません。もう一度お試しください。")
+                return@launch
+            }
             if (!acquireAudio()) {
                 errorMessage = AppText("他の音声が使われているため、読み上げを開始できませんでした。")
                 return@launch
@@ -824,9 +832,9 @@ fun ReadingSessionScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            if (pageEditing) return@onPreviewKeyEvent false
+            .onKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+            if (pageEditing) return@onKeyEvent false
             val hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
             if (event.isShiftPressed && event.key == Key.Slash && !hasModifier) {
                 showShortcutHelp = true

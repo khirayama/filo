@@ -39,7 +39,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -137,15 +137,19 @@ fun ArticlesScreen(
                 vm.saveListPosition(firstVisibleItemIndex, firstVisibleItemScrollOffset)
             }
     }
+    // An error banner sits before the article rows, so LazyColumn positions
+    // are offset from article indices while it is shown.
+    fun articleItemOffset(): Int = if (errorMessage != null) 1 else 0
     fun scrollToSelectedArticle(index: Int) {
-        val targetIndex = (index - ARTICLE_SELECTION_BUFFER).coerceAtLeast(0)
+        val targetIndex = (index + articleItemOffset() - ARTICLE_SELECTION_BUFFER).coerceAtLeast(0)
         scope.launch { listState.animateScrollToItem(targetIndex) }
     }
     fun articleIndexAtScrollPosition(): Int {
-        return listState.firstVisibleItemIndex.coerceIn(0, (articles.size - 1).coerceAtLeast(0))
+        return (listState.firstVisibleItemIndex - articleItemOffset())
+            .coerceIn(0, (articles.size - 1).coerceAtLeast(0))
     }
     fun isArticleVisible(index: Int): Boolean {
-        return listState.layoutInfo.visibleItemsInfo.any { it.index == index }
+        return listState.layoutInfo.visibleItemsInfo.any { it.index == index + articleItemOffset() }
     }
     fun selectionStartIndex(): Int {
         val current = selectedArticleIndex
@@ -220,9 +224,9 @@ fun ArticlesScreen(
     }
 
     fun openArticle(article: ArticleListItem) {
-        val url = safeHttpUrl(article.canonicalUrl)
+        val url = safeHttpUrl(article.canonicalUrl) ?: return
         vm.markOpened(article)
-        if (vm.openInBrowserByDefault && url != null) {
+        if (vm.openInBrowserByDefault) {
             openExternalUrl(context, url)
         } else {
             onOpenArticle(article)
@@ -232,8 +236,8 @@ fun ArticlesScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
                 if (event.isShiftPressed && event.key == Key.A && !hasModifier) {
                     if (!bookmarkedOnly && !readingListOnly && vm.markAllUpToArticleId != null) showMarkAllConfirm = true
@@ -283,9 +287,11 @@ fun ArticlesScreen(
                             true
                         }
                         Key.V -> {
-                            selectedArticleOrFirst()?.let {
-                                vm.markOpened(it)
-                                openExternalUrl(context, it.canonicalUrl)
+                            selectedArticleOrFirst()?.let { article ->
+                                safeHttpUrl(article.canonicalUrl)?.let { url ->
+                                    vm.markOpened(article)
+                                    openExternalUrl(context, url)
+                                }
                             }
                             true
                         }
@@ -499,8 +505,10 @@ fun ArticlesScreen(
             message = article.title,
             confirmLabel = tr("開く"),
             onConfirm = {
-                vm.markOpened(article)
-                openExternalUrl(context, article.canonicalUrl)
+                safeHttpUrl(article.canonicalUrl)?.let { url ->
+                    vm.markOpened(article)
+                    openExternalUrl(context, url)
+                }
                 articleToOpenInBrowser = null
             },
             onDismiss = { articleToOpenInBrowser = null },
