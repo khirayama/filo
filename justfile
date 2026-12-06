@@ -49,6 +49,9 @@ native-release:
 web:
   cd apps/web && npm run dev
 
+extension:
+  cd apps/extension && npm run build:development
+
 web-deploy:
   cd apps/web && npm run deploy:production
 
