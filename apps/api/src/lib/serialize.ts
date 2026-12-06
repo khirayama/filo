@@ -1,5 +1,30 @@
+import { parseReadableLanguages } from "./languages";
 import { intToBool, toIso } from "./util";
 import { safeHttpUrl } from "./net";
+
+export interface SettingsRow {
+  theme: string;
+  language: string;
+  readable_languages: string | null;
+  article_sort_order: string;
+  open_in_browser_by_default: number;
+  mark_read_on_open: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export function serializeSettings(row: SettingsRow) {
+  return {
+    theme: row.theme,
+    language: row.language,
+    readableLanguages: parseReadableLanguages(row.readable_languages),
+    articleSortOrder: row.article_sort_order,
+    openInBrowserByDefault: intToBool(row.open_in_browser_by_default),
+    markReadOnOpen: intToBool(row.mark_read_on_open),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+  };
+}
 
 export interface SubscriptionRow {
   id: number;

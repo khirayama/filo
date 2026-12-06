@@ -31,8 +31,8 @@ export async function requireArticleAccess(db: D1Database, userId: number, artic
   throw errors.notFound("article_not_found", "Article not found");
 }
 
-// Batched variant of subscriptionContextFor for list responses; avoids two
-// queries per row. Chunked to stay under D1's bound-parameter limit.
+// Batched subscription/tag context for list responses; avoids two queries per
+// row. Chunked to stay under D1's bound-parameter limit.
 export async function subscriptionContextsForFeeds(
   db: D1Database,
   userId: number,
@@ -80,23 +80,4 @@ export async function subscriptionContextsForFeeds(
     }
   }
   return map;
-}
-
-export async function subscriptionContextFor(
-  db: D1Database,
-  userId: number,
-  feedId: number
-): Promise<{ subscriptionIds: number[]; tagIds: number[] }> {
-  const { results: subs } = await db
-    .prepare("SELECT id FROM subscriptions WHERE user_id = ? AND feed_id = ? ORDER BY id ASC")
-    .bind(userId, feedId)
-    .all<{ id: number }>();
-  const subscriptionIds = subs.map((r) => r.id);
-  if (subscriptionIds.length === 0) return { subscriptionIds: [], tagIds: [] };
-  const placeholders = subscriptionIds.map(() => "?").join(",");
-  const { results: tags } = await db
-    .prepare(`SELECT DISTINCT tag_id FROM subscription_tags WHERE subscription_id IN (${placeholders}) ORDER BY tag_id ASC`)
-    .bind(...subscriptionIds)
-    .all<{ tag_id: number }>();
-  return { subscriptionIds, tagIds: tags.map((r) => r.tag_id) };
 }

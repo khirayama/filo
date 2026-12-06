@@ -1,32 +1,9 @@
 import { Hono } from "hono";
 import type { AppContext } from "../lib/auth";
 import { errors } from "../lib/errors";
-import { isSupportedLanguage, parseReadableLanguages } from "../lib/languages";
-import { intToBool, nowIso, toIso } from "../lib/util";
-
-interface SettingsRow {
-  theme: string;
-  language: string;
-  readable_languages: string | null;
-  article_sort_order: string;
-  open_in_browser_by_default: number;
-  mark_read_on_open: number;
-  created_at: string;
-  updated_at: string;
-}
-
-function serialize(row: SettingsRow) {
-  return {
-    theme: row.theme,
-    language: row.language,
-    readableLanguages: parseReadableLanguages(row.readable_languages),
-    articleSortOrder: row.article_sort_order,
-    openInBrowserByDefault: intToBool(row.open_in_browser_by_default),
-    markReadOnOpen: intToBool(row.mark_read_on_open),
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
-  };
-}
+import { isSupportedLanguage } from "../lib/languages";
+import { serializeSettings, type SettingsRow } from "../lib/serialize";
+import { nowIso } from "../lib/util";
 
 async function loadSettings(c: { env: { DB: D1Database } }, userId: number): Promise<SettingsRow> {
   const row = await c.env.DB.prepare("SELECT * FROM user_settings WHERE user_id = ?")
@@ -39,7 +16,7 @@ async function loadSettings(c: { env: { DB: D1Database } }, userId: number): Pro
 export const settingsRoutes = new Hono<AppContext>()
   .get("/", async (c) => {
     const row = await loadSettings(c, c.get("user").id);
-    return c.json({ data: serialize(row) });
+    return c.json({ data: serializeSettings(row) });
   })
   .patch("/", async (c) => {
     const body = await c.req.json<Record<string, unknown>>().catch(() => null);
@@ -90,5 +67,5 @@ export const settingsRoutes = new Hono<AppContext>()
       .run();
 
     const row = await loadSettings(c, c.get("user").id);
-    return c.json({ data: serialize(row) });
+    return c.json({ data: serializeSettings(row) });
   });

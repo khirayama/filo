@@ -3,6 +3,8 @@ import type { Env, JobMessage } from "../../src/env";
 import type { AppContext } from "../../src/lib/auth";
 import { ApiError } from "../../src/lib/errors";
 import { articleRoutes } from "../../src/routes/articles";
+import { bootstrapRoutes } from "../../src/routes/bootstrap";
+import { settingsRoutes } from "../../src/routes/settings";
 import { subscriptionRoutes } from "../../src/routes/subscriptions";
 import type { TestD1 } from "./d1";
 
@@ -67,6 +69,8 @@ export function createClient(t: TestD1, user: TestUser) {
     await next();
   });
   app.route("/articles", articleRoutes);
+  app.route("/bootstrap", bootstrapRoutes);
+  app.route("/settings", settingsRoutes);
   app.route("/subscriptions", subscriptionRoutes);
   app.onError((error, c) => {
     if (error instanceof ApiError) return c.json({ error: { code: error.code } }, error.status as 400);

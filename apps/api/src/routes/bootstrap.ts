@@ -3,37 +3,13 @@ import type { AppContext } from "../lib/auth";
 import { recordD1BatchMeta } from "../lib/observability";
 import {
   SUBSCRIPTION_SELECT,
+  serializeSettings,
   serializeSubscription,
   serializeTag,
+  type SettingsRow,
   type SubscriptionRow,
   type TagRow,
 } from "../lib/serialize";
-import { parseReadableLanguages } from "../lib/languages";
-import { intToBool, toIso } from "../lib/util";
-
-interface SettingsRow {
-  theme: string;
-  language: string;
-  readable_languages: string | null;
-  article_sort_order: string;
-  open_in_browser_by_default: number;
-  mark_read_on_open: number;
-  created_at: string;
-  updated_at: string;
-}
-
-function serializeSettings(row: SettingsRow) {
-  return {
-    theme: row.theme,
-    language: row.language,
-    readableLanguages: parseReadableLanguages(row.readable_languages),
-    articleSortOrder: row.article_sort_order,
-    openInBrowserByDefault: intToBool(row.open_in_browser_by_default),
-    markReadOnOpen: intToBool(row.mark_read_on_open),
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
-  };
-}
 
 /**
  * The authenticated shell needs the same four small, mostly-static datasets
