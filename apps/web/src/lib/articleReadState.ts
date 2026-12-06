@@ -1,4 +1,18 @@
-import type { ArticleListItem } from "../api/types";
+import type { ArticleListItem, ArticleListFilters, ArticleUserState } from "../api/types";
+
+// Whether a row still matches the visible list after a state change.
+// `keepInList` pins a row that was opened so the list does not move under the
+// reader, even though the unread filter would now hide it.
+export function articleRemainsInList(
+  state: ArticleUserState,
+  filters: Pick<ArticleListFilters, "read" | "readingList" | "bookmarked">,
+  keepInList = false,
+): boolean {
+  return keepInList
+    || (filters.bookmarked === undefined || state.isBookmarked === filters.bookmarked)
+      && (filters.readingList === undefined || state.inReadingList === filters.readingList)
+      && (filters.read === undefined || state.isRead === filters.read);
+}
 
 // Restore read flags and hidden rows without reverting other row edits.
 export function restoreArticleReadStates(current: ArticleListItem[], previous: ArticleListItem[], restoreHidden = true): ArticleListItem[] {

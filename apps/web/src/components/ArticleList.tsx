@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { ApiClient } from "../api/client";
 import type { ArticleListFilters, ArticleListItem, ArticleUserState } from "../api/types";
 import { errorMessage } from "../lib/messages";
-import { restoreArticleReadStates } from "../lib/articleReadState";
+import { articleRemainsInList, restoreArticleReadStates } from "../lib/articleReadState";
 import { articleItem, trackEvent } from "../lib/analytics";
 import { useIsDesktop } from "./AppShell";
 import { useAppData } from "./AppDataContext";
@@ -148,11 +148,9 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
         setArticles((prev) =>
           prev.flatMap((a) => {
             if (a.id !== articleId) return [a];
-            const remainsInList = keepInList ||
-              (currentFilters.bookmarked === undefined || state.isBookmarked === currentFilters.bookmarked) &&
-              (currentFilters.readingList === undefined || state.inReadingList === currentFilters.readingList) &&
-              (currentFilters.read === undefined || state.isRead === currentFilters.read);
-            return remainsInList ? [{ ...a, userState: state }] : [];
+            return articleRemainsInList(state, currentFilters, keepInList)
+              ? [{ ...a, userState: state }]
+              : [];
           }),
         );
       };
