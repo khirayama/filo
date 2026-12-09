@@ -23,8 +23,9 @@ development URL and requires the release signing configuration.
 
 - `just build`
 - `just build-release` (universal APK, about 70 MB with ML Kit native libraries for every ABI)
-- `just bundle-release` (App Bundle for Play; each device downloads only its ABI)
-- `just run`
+- `just bundle` (App Bundle for Play; each device downloads only its ABI)
+- `just run` builds, installs and launches the debug build (`just android` from the repository root).
+- `just check` runs lint, unit tests and the debug build.
 
 ## Emulator can't reach the local API
 

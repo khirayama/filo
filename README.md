@@ -34,10 +34,16 @@ JavaScript/TypeScript アプリは Node.js 24 LTS / npm 11 を使用する。`nv
 Node.js のメジャーバージョンを合わせ、`npm install --global npm@11.9.0` で npm を合わせる。
 
 ```bash
+just              # recipe の一覧（module ごと）
 just install      # API / Web / Extension を lockfile どおりに npm ci
-just check        # 型検査、Web の lint、API / Web / Extension のテスト
+just check        # 全 module の検証（API / Web / Extension の型検査・lint・テスト、iOS / Android のテスト・ビルド）
 just audit        # 開発用を含む npm 依存関係の脆弱性検査
+just release      # main ブランチから API → Web の順に本番へ deploy
 ```
+
+ルートの `Justfile` は `apps/*/Justfile` を module として読み込む。`just web check` のように
+module 名を付けて個別に実行でき、各ディレクトリ内では module 名を省ける。fnm があれば
+API / Web / Extension の recipe は `.nvmrc` の Node.js へ自動で切り替える。
 
 Web は `apps/web/.env.development.example`、拡張機能は
 `apps/extension/.env.development.example` をそれぞれ同じディレクトリの
@@ -52,15 +58,17 @@ Web の Transformers.js は Safari での翻訳互換性のため 3.8.1 を維�
 override する。ブラウザ用ランタイムには含まれない。Transformers.js を更新するときは
 Safari の翻訳動作とともに、この override が不要になったかを確認する。
 
-各アプリのセットアップは `apps/*/README.md` を参照する。`justfile` から起動できる。
+各アプリのセットアップは `apps/*/README.md` を参照する。module 名だけで各アプリを起動できる。
 
 ```bash
-just api          # apps/api の dev server (http://localhost:8787)
-just web          # apps/web の dev server (http://localhost:5173)
-just extension    # apps/extension を開発ビルド (dist/)
-just simulator    # iOS シミュレータを起動して Device Hub を開く
-just ios          # iOS をビルドして起動中のシミュレータで起動
-just android      # Android をビルドしてエミュレータで起動
+just dev              # API と Web の dev server を同時に起動（Ctrl-C でまとめて停止）
+just api              # apps/api の dev server (http://localhost:8787)
+just web              # apps/web の dev server (http://localhost:5173)
+just extension        # apps/extension を開発ビルド (dist/)
+just ios simulator    # iOS シミュレータを起動して Device Hub を開く
+just ios              # iOS をビルドして起動中のシミュレータで起動
+just android emulator # Android エミュレータを起動
+just android          # Android をビルドしてエミュレータで起動
 ```
 
 翻訳は端末内で行う（iOS: Translation framework、Android: ML Kit、Web: ブラウザ組み込みの Translator API を優先し、非対応ブラウザでは Transformers.js + ONNX Runtime Web の WASM フォールバック）。サーバーは翻訳を生成も保存しない。対象機能は、購読管理、RSS記事一覧、既読／ブックマーク、一覧タイトル翻訳です。

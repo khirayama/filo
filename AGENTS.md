@@ -8,13 +8,13 @@
 - `apps/web`: React + Vite の Web クライアント。
 - `apps/extension`: ブラウザ拡張（リーディングリスト閲覧・読み上げ）。Chrome / Firefox / Safari 向けにビルドする。
 - `apps/ios`: SwiftUI。`apps/android`: Jetpack Compose。
-- `SPEC/`: 仕様。`docs/`: 図解など。`justfile` がルートの起動・検証コマンドの入口。
+- `SPEC/`: 仕様。`docs/`: 図解など。ルートの `Justfile` が起動・検証コマンドの入口で、`apps/*/Justfile` を module として読み込む（`just web check` など）。
 
 ## Verification
 
 - 依存関係は `just install`（各 lockfile に従う `npm ci`）。Node.js は `.nvmrc`（24）に合わせる。
-- 変更後は `just check`（API / Web / Extension の型検査・lint・テスト）を実行する。ランタイム挙動に関わる変更は、可能な範囲で該当アプリを起動して確認する。
-- ネイティブ（iOS / Android）は `just ios` / `just android` などで確認できる場合のみ実行する。実機確認が必要な項目は、確認できていないと明記する。
+- 変更後は `just check`（全 module の検証）か、変更した module の `just <module> check` を実行する。ランタイム挙動に関わる変更は、可能な範囲で該当アプリを起動して確認する。
+- ネイティブ（iOS / Android）の起動確認は `just ios` / `just android` などで確認できる場合のみ実行する。実機確認が必要な項目は、確認できていないと明記する。
 - `audit` は依存関係の脆弱性検査。依存の更新時に実行する。
 
 ## Platform Parity
@@ -26,7 +26,7 @@
 ## Data and Operations
 
 - D1 の変更は migration で行う。ローカルは `db:migrate:local`、本番は `db:migrate:remote`（本番 D1 は Workers Free でリモート操作の日次 row 上限を共有するため、row の read / write は最小化する）。
-- 本番 deploy（`just api-deploy` / `just web-deploy`）は、ユーザーが明示的に依頼したときだけ実行する。
+- 本番 deploy（`just release`、`just api deploy` / `just web deploy`）は、ユーザーが明示的に依頼したときだけ実行する。
 - 秘密情報（`.env.*.local`、`LocalSecrets*.plist` など）はコミットしない。値を読み出して出力・外部送信しない。
 
 ## Codex CLI
