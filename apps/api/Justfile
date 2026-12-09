@@ -1,0 +1,30 @@
+set shell := ["zsh", "-cu"]
+
+node := if `command -v fnm || true` == "" { "" } else { "fnm exec --using=../../.nvmrc --" }
+
+dev:
+  {{node}} npm run dev
+
+install:
+  {{node}} npm ci
+
+check:
+  {{node}} npm run check
+
+build:
+  {{node}} npm exec -- wrangler deploy --dry-run --env development
+
+migrate:
+  {{node}} npm run db:migrate:local
+
+deploy:
+  {{node}} npm run deploy:production
+
+audit:
+  {{node}} npm audit
+
+reextract:
+  {{node}} npx wrangler d1 execute filo-db --local --command "DELETE FROM article_contents"
+
+refresh-feeds:
+  {{node}} npx wrangler d1 execute filo-db --local --command "UPDATE feed_fetch_states SET next_fetch_after = datetime('now')"

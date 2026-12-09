@@ -1,77 +1,48 @@
 set shell := ["zsh", "-cu"]
 
+mod api 'apps/api'
+mod web 'apps/web'
+mod extension 'apps/extension'
+mod ios 'apps/ios'
+mod android 'apps/android'
+
 default:
-  @just --list
+  @just --list --list-submodules
 
-# Install the exact dependencies recorded in each lockfile.
 install:
-  cd apps/api && npm ci
-  cd apps/web && npm ci
-  cd apps/extension && npm ci
+  just api install
+  just web install
+  just extension install
 
-# Run all JavaScript/TypeScript checks without local secrets or deployment.
+dev:
+  #!/usr/bin/env zsh
+  set -eu
+  pids=()
+  trap 'kill $pids 2>/dev/null; wait' EXIT INT TERM
+  just api dev &
+  pids+=($!)
+  just web dev &
+  pids+=($!)
+  wait
+
 check:
-  cd apps/api && npm run check
-  cd apps/web && npm run check
-  cd apps/extension && npm run check
+  just api check
+  just web check
+  just extension check
+  just ios check
+  just android check
 
 audit:
-  cd apps/api && npm audit
-  cd apps/web && npm audit
-  cd apps/extension && npm audit
+  #!/usr/bin/env zsh
+  audit_status=0
+  for module in api web extension; do
+    just $module audit || audit_status=1
+  done
+  exit "$audit_status"
 
-android:
-  cd apps/android && just build && just run
-
-android-release:
-  cd apps/android && just build-release
-
-emulator target='Pixel_9_API_35':
-  cd apps/android && just emulator "{{target}}"
-
-ios:
-  cd apps/ios && just build && just run
-
-ios-release:
-  cd apps/ios && just build-release
-
-simulator target='iPhone 17':
-  cd apps/ios && just simulator "{{target}}"
-
-native:
-  just android
-  just ios
-
-native-release:
-  just android-release
-  just ios-release
-
-web:
-  cd apps/web && npm run dev
-
-extension:
-  cd apps/extension && npm run build:development
-
-web-deploy:
-  cd apps/web && npm run deploy:production
-
-run-all:
-  just android
-  just ios
-  just web
-
-api:
-  cd apps/api && npm run dev
-
-api-deploy:
-  cd apps/api && npm run deploy:production
-
-deploy-all:
-  just api-deploy
-  just web-deploy
-
-reextract:
-  cd apps/api && npx wrangler d1 execute filo-db --local --command "DELETE FROM article_contents"
-
-refresh-feeds:
-  cd apps/api && npx wrangler d1 execute filo-db --local --command "UPDATE feed_fetch_states SET next_fetch_after = datetime('now')"
+release:
+  #!/usr/bin/env zsh
+  set -eu
+  [[ "$(git branch --show-current)" == main ]] || { echo "main ブランチで実行してください" >&2; exit 1; }
+  just api deploy
+  just web deploy

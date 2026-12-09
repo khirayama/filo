@@ -1,27 +1,35 @@
 set shell := ["zsh", "-cu"]
 
+apk := "app/build/outputs/apk/debug/app-debug.apk"
+
+run: build && _launch
+  adb install -r {{apk}} || { adb uninstall com.filo.app || true; adb install {{apk}}; }
+
+run-clean: build && _launch
+  adb uninstall com.filo.app || true
+  adb install {{apk}}
+
+_launch:
+  adb shell monkey -p com.filo.app -c android.intent.category.LAUNCHER 1
+
 lint:
   ./gradlew lintDebug
 
+test:
+  ./gradlew testDebugUnitTest
+
 build:
   ./gradlew assembleDebug
+
+check: lint test build
 
 build-release:
   ./gradlew assembleRelease
 
 # Play Store upload: the bundle lets Play deliver only the device's ABI
 # (the universal release APK carries ML Kit native libraries for all four).
-bundle-release:
+bundle:
   ./gradlew bundleRelease
-
-run:
-  adb install -r app/build/outputs/apk/debug/app-debug.apk || { adb uninstall com.filo.app || true; adb install app/build/outputs/apk/debug/app-debug.apk; }
-  adb shell monkey -p com.filo.app -c android.intent.category.LAUNCHER 1
-
-run-clean:
-  adb uninstall com.filo.app || true
-  adb install app/build/outputs/apk/debug/app-debug.apk
-  adb shell monkey -p com.filo.app -c android.intent.category.LAUNCHER 1
 
 emulator-list:
   emulator -list-avds

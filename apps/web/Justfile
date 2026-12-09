@@ -1,0 +1,27 @@
+set shell := ["zsh", "-cu"]
+
+node := if `command -v fnm || true` == "" { "" } else { "fnm exec --using=../../.nvmrc --" }
+
+dev:
+  {{node}} npm run dev
+
+install:
+  {{node}} npm ci
+
+lint:
+  {{node}} npm run lint
+
+build:
+  {{node}} npm run build:development
+
+check:
+  {{node}} npm run check
+
+preview:
+  {{node}} npm run preview
+
+deploy:
+  {{node}} npm run deploy:production
+
+audit:
+  {{node}} npm audit

@@ -2,6 +2,10 @@ set shell := ["zsh", "-cu"]
 
 export DEVELOPER_DIR := "/Applications/Xcode.app/Contents/Developer"
 
+run: build
+  xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Filo.app
+  xcrun simctl launch booted com.filo.app
+
 build:
   #!/usr/bin/env zsh
   set -euo pipefail
@@ -27,6 +31,8 @@ test target='iPhone 17':
   fi
 
   xcodebuild test -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -derivedDataPath build -destination "platform=iOS Simulator,id=$device_udid" CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}"
+
+check: test
 
 build-release:
   #!/usr/bin/env zsh
@@ -57,10 +63,6 @@ build-release:
 
   xcodegen generate
   xcodebuild -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -configuration Release -derivedDataPath build-release -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}" build
-
-run:
-  xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Filo.app
-  xcrun simctl launch booted com.filo.app
 
 simulator-list:
   xcrun simctl list devices available
