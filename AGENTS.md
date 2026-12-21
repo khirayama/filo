@@ -26,7 +26,7 @@
 ## Data and Operations
 
 - D1 の変更は migration で行う。ローカルは `db:migrate:local`、本番は `db:migrate:remote`（本番 D1 は Workers Free でリモート操作の日次 row 上限を共有するため、row の read / write は最小化する）。
-- 本番 deploy（`just release`、`just api deploy` / `just web deploy`）は、ユーザーが明示的に依頼したときだけ実行する。
+- 本番 deploy と配布（`just release`、`just api deploy` / `just web deploy` / `just ios deploy` / `just android deploy`）は、ユーザーが明示的に依頼したときだけ実行する。
 - 秘密情報（`.env.*.local`、`LocalSecrets*.plist` など）はコミットしない。値を読み出して出力・外部送信しない。
 
 ## Codex CLI
