@@ -34,7 +34,48 @@ test target='iPhone 17':
 
 check: test
 
-build-release:
+build-release: _check-release-secrets
+  #!/usr/bin/env zsh
+  set -euo pipefail
+
+  arch_args=()
+  if [[ "$(uname -m)" == "arm64" ]]; then
+    arch_args+=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
+  fi
+
+  xcodegen generate
+  xcodebuild -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -configuration Release -derivedDataPath build-release -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}" build
+
+# The build number is the commit count, so each upload is higher than the last
+# and maps back to a commit. Signing is automatic: the App Store Connect API key
+# lets xcodebuild create certificates and profiles as needed. Settings come from
+# .env.release.local (see .env.release.example).
+# Archive a signed Release build and upload it to TestFlight
+deploy: _check-release-secrets
+  #!/usr/bin/env zsh
+  set -euo pipefail
+
+  if [[ -f .env.release.local ]]; then
+    source .env.release.local
+  fi
+  : ${APPLE_TEAM_ID:?Set APPLE_TEAM_ID in .env.release.local (see .env.release.example).}
+  : ${APP_STORE_CONNECT_KEY_ID:?Set APP_STORE_CONNECT_KEY_ID in .env.release.local.}
+  : ${APP_STORE_CONNECT_ISSUER_ID:?Set APP_STORE_CONNECT_ISSUER_ID in .env.release.local.}
+  key_path=${APP_STORE_CONNECT_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8}
+  if [[ ! -f "$key_path" ]]; then
+    echo "App Store Connect API key was not found at $key_path." >&2
+    exit 1
+  fi
+
+  auth_args=(-allowProvisioningUpdates -authenticationKeyPath "$key_path" -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID")
+  archive=build-release/Filo.xcarchive
+  rm -rf "$archive" build-release/export
+
+  xcodegen generate
+  xcodebuild archive -skipPackageUpdates -skipPackagePluginValidation -project Filo.xcodeproj -scheme Filo -configuration Release -derivedDataPath build-release -destination 'generic/platform=iOS' -archivePath "$archive" CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" "${auth_args[@]}"
+  xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist ExportOptions.plist -exportPath build-release/export "${auth_args[@]}"
+
+_check-release-secrets:
   #!/usr/bin/env zsh
   set -euo pipefail
 
@@ -55,14 +96,6 @@ build-release:
     echo "Release builds require WEB_BASE_URL=https://filoreader.app in $secrets_file." >&2
     exit 1
   fi
-
-  arch_args=()
-  if [[ "$(uname -m)" == "arm64" ]]; then
-    arch_args+=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
-  fi
-
-  xcodegen generate
-  xcodebuild -skipPackageUpdates -skipPackagePluginValidation -parallelizeTargets -project Filo.xcodeproj -scheme Filo -configuration Release -derivedDataPath build-release -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY="-" COMPILER_INDEX_STORE_ENABLE=NO "${arch_args[@]}" build
 
 simulator-list:
   xcrun simctl list devices available

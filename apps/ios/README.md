@@ -16,10 +16,36 @@ For a production release build, copy `LocalSecrets.production.template.plist` to
 set `WEB_BASE_URL` to `https://filoreader.app`. `just build-release` validates
 the API and Web URLs before building.
 
+## TestFlight
+
+`just deploy` (`just ios deploy` from the repository root, also run by
+`just release`) archives a signed Release build and uploads it to App Store
+Connect. It appears in TestFlight once Apple finishes processing it.
+
+1. Create the app (bundle ID `com.filo.app`) in App Store Connect, and register
+   the App Group `group.com.filo.app` for the app and its share extension
+   (`com.filo.app.share`).
+2. Create an App Store Connect API key with the Admin role (Users and Access >
+   Integrations > Team Keys). Signing is automatic: the key lets `xcodebuild`
+   create the distribution certificate and provisioning profiles.
+3. Copy `.env.release.example` to `.env.release.local` and set the team ID and
+   the key's ID and issuer ID. The `.p8` file defaults to
+   `~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8`.
+4. Production `LocalSecrets.plist` and `GoogleService-Info.plist` are required,
+   as for `just build-release`.
+
+The build number is the commit count (`git rev-list --count HEAD`), so every
+upload is higher than the last and points back to a commit. Uploading the same
+commit twice is rejected; commit again before retrying an upload that App Store
+Connect accepted. The version stays at `MARKETING_VERSION` in `project.yml`.
+Internal testers get new builds automatically when their group has automatic
+distribution on; external groups need Beta App Review for each version.
+
 ## Commands
 
 - `just build`
 - `just build-release`
+- `just deploy` uploads a Release build to TestFlight (see above).
 - `just simulator [name-or-udid]` boots a simulator (default `iPhone 17`, newest
   runtime) and opens Device Hub. Xcode 27 replaced Simulator.app with Device Hub;
   `simctl` and the `iOS Simulator` build destination are unchanged.
