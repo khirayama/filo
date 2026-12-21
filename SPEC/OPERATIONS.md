@@ -124,6 +124,18 @@ Pagesへアップロードしない。Pages deployは `--branch` を付けずpro
 `npm run build:production`、本番デプロイは `npm run deploy:production` を使う。
 本番ビルドへ開発設定が混ざった場合はViteの検査で停止する。
 
+モバイルは `just ios deploy` が TestFlight、`just android deploy` が Google Play
+のクローズドテスト（既定は `alpha` トラック）へアップロードする。どちらも
+build number / versionCode に commit 数を使うため、同じ commit を二度は配布できない。
+認証情報（App Store Connect API key、Play の service account key）は Git に置かず、
+手順は `apps/ios/README.md` と `apps/android/README.md` に従う。本番公開（App Store
+審査提出、Play の製品版トラック）は各ストアのコンソールから手動で行う。
+
+`just release` は main ブランチの未コミット変更が無い状態でだけ動き、API → Web →
+iOS → Android の順に配布する。途中で失敗した場合は、失敗したもの以降を個別の
+`just <module> deploy` で再実行する。API を先に出すため、API の変更は旧クライアントと
+互換に保つ。
+
 - スキーマ変更は新しい migration ファイルを追加して行う
 - D1 の破壊的 migration と対応 Worker は一括適用し、旧 Worker への rollback は行わず forward-fix を優先する
 - migration 0019（導出カウンターの trigger）は、アプリ側でカウンターを加算しなくなった Worker を deploy した後に適用する。適用時の全件再構築が、deploy から適用までの間の差分も吸収する
