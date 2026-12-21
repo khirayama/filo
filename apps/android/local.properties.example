@@ -8,3 +8,13 @@ webBaseUrl=http://localhost:5173
 # Release builds use these production values. Never commit the real publishable key.
 productionApiBaseUrl=https://api.filoreader.app
 productionWebBaseUrl=https://filoreader.app
+
+# Release signing (upload key) and Google Play publishing for `just android deploy`.
+# Paths are relative to apps/android. Keep both files out of Git.
+# releaseKeystorePath=release.jks
+# releaseKeystorePassword=
+# releaseKeyAlias=
+# releaseKeyPassword=
+# playServiceAccountKeyPath=play-service-account.json
+# Closed testing track to upload to ("alpha" is the default closed track).
+# playTrack=alpha

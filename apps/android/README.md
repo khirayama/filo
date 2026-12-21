@@ -19,11 +19,37 @@ For a production release build, set `productionApiBaseUrl` to
 `https://filoreader.app` in `local.properties`. `just build-release` rejects a
 development URL and requires the release signing configuration.
 
+## Google Play closed testing
+
+`just deploy` (`just android deploy` from the repository root, also run by
+`just release`) builds the signed App Bundle and uploads it to the closed testing
+track with [Gradle Play Publisher](https://github.com/Triple-T/gradle-play-publisher).
+The release is rolled out to the track's testers as soon as it is uploaded.
+
+1. Create the app (`com.filo.app`) in the Play Console with Play App Signing,
+   and set up the closed testing track and its testers. The release keystore in
+   `local.properties` is the upload key.
+2. Upload the first bundle by hand: the Play Developer API cannot publish an app
+   that has never had a bundle. Build it with `just bundle`
+   (`app/build/outputs/bundle/release/app-release.aab`).
+3. Create a service account in Google Cloud, invite its email in the Play
+   Console (Users and permissions) with permission to release to testing tracks,
+   and download its JSON key.
+4. Set `playServiceAccountKeyPath` to the key in `local.properties`. `playTrack`
+   defaults to `alpha`, the default closed testing track; set it to the track's
+   name for a custom closed track.
+
+The versionCode is the commit count (`git rev-list --count HEAD`) for
+`just bundle`, `just build-release` and `just deploy`, so every upload is higher
+than the last and points back to a commit. Uploading the same commit twice is
+rejected. The versionName stays at `versionName` in `app/build.gradle.kts`.
+
 ## Commands
 
 - `just build`
 - `just build-release` (universal APK, about 70 MB with ML Kit native libraries for every ABI)
 - `just bundle` (App Bundle for Play; each device downloads only its ABI)
+- `just deploy` uploads the App Bundle to the Play closed testing track (see above).
 - `just run` builds, installs and launches the debug build (`just android` from the repository root).
 - `just check` runs lint, unit tests and the debug build.
 

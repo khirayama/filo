@@ -23,13 +23,20 @@ build:
 
 check: lint test build
 
+# Release builds take the commit count as versionCode, so each one ships a
+# higher code than the last and maps back to a commit.
 build-release:
-  ./gradlew assembleRelease
+  ./gradlew assembleRelease -PversionCode=$(git rev-list --count HEAD)
 
 # Play Store upload: the bundle lets Play deliver only the device's ABI
 # (the universal release APK carries ML Kit native libraries for all four).
 bundle:
-  ./gradlew bundleRelease
+  ./gradlew bundleRelease -PversionCode=$(git rev-list --count HEAD)
+
+# The track is playTrack in local.properties (default alpha, the closed track).
+# Upload the release bundle to the Play Console closed testing track
+deploy:
+  ./gradlew publishReleaseBundle -PversionCode=$(git rev-list --count HEAD)
 
 emulator-list:
   emulator -list-avds

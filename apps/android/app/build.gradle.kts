@@ -1,3 +1,4 @@
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
@@ -6,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.play.publisher)
 }
 
 val localProperties =
@@ -29,6 +31,11 @@ val releaseKeystorePath = configuredProperty("releaseKeystorePath")
 val releaseKeystorePassword = configuredProperty("releaseKeystorePassword")
 val releaseKeyAlias = configuredProperty("releaseKeyAlias")
 val releaseKeyPassword = configuredProperty("releaseKeyPassword")
+// `just android deploy` passes the commit count so every upload gets a higher code.
+val appVersionCode = configuredProperty("versionCode", "1").toInt()
+val playServiceAccountKeyPath = configuredProperty("playServiceAccountKeyPath")
+// "alpha" is the Play Console's default closed testing track.
+val playTrack = configuredProperty("playTrack", "alpha")
 
 fun asBuildConfigString(value: String): String =
     "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
@@ -54,10 +61,25 @@ fun validateReleaseSigningConfiguration() {
     }
 }
 
+fun validatePlayPublishingConfiguration() {
+    require(playServiceAccountKeyPath.isNotBlank()) {
+        "Publishing to Google Play requires playServiceAccountKeyPath in local.properties"
+    }
+    require(rootProject.file(playServiceAccountKeyPath).isFile) {
+        "Play service account key was not found at $playServiceAccountKeyPath"
+    }
+    require(appVersionCode > 1) {
+        "Publishing to Google Play requires -PversionCode (use just android deploy)"
+    }
+}
+
 gradle.taskGraph.whenReady {
     if (allTasks.any { it.name.contains("Release") }) {
         validateProductionConfiguration()
         validateReleaseSigningConfiguration()
+    }
+    if (allTasks.any { it.name.startsWith("publish") }) {
+        validatePlayPublishingConfiguration()
     }
 }
 
@@ -69,7 +91,7 @@ android {
         applicationId = "com.filo.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
+        versionCode = appVersionCode
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -140,6 +162,15 @@ android {
             enableSplit = false
         }
     }
+}
+
+play {
+    if (playServiceAccountKeyPath.isNotBlank()) {
+        serviceAccountCredentials.set(rootProject.file(playServiceAccountKeyPath))
+    }
+    track.set(playTrack)
+    defaultToAppBundles.set(true)
+    releaseStatus.set(ReleaseStatus.COMPLETED)
 }
 
 dependencies {
