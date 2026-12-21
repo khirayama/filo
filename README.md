@@ -38,7 +38,7 @@ just              # recipe の一覧（module ごと）
 just install      # API / Web / Extension を lockfile どおりに npm ci
 just check        # 全 module の検証（API / Web / Extension の型検査・lint・テスト、iOS / Android のテスト・ビルド）
 just audit        # 開発用を含む npm 依存関係の脆弱性検査
-just release      # main ブランチから API → Web の順に本番へ deploy
+just release      # main ブランチから API → Web → iOS（TestFlight）→ Android（Play クローズドテスト）の順に配布
 ```
 
 ルートの `Justfile` は `apps/*/Justfile` を module として読み込む。`just web check` のように

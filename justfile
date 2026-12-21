@@ -44,5 +44,9 @@ release:
   #!/usr/bin/env zsh
   set -eu
   [[ "$(git branch --show-current)" == main ]] || { echo "main ブランチで実行してください" >&2; exit 1; }
+  # iOS / Android の build number は commit 数なので、未コミットの変更は配布しない
+  [[ -z "$(git status --porcelain)" ]] || { echo "未コミットの変更があります" >&2; exit 1; }
   just api deploy
   just web deploy
+  just ios deploy
+  just android deploy
