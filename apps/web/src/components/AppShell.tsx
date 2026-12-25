@@ -6,7 +6,6 @@ import { useAppData } from "./AppDataContext";
 import { Brand } from "./Brand";
 import { Icon, IconButton, MenuItem, usePopover, type IconName } from "./ui";
 
-export const SIDEBAR_WIDTH = 280;
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
 export function useIsDesktop(): boolean {
@@ -180,18 +179,14 @@ export function AppShell({
     return (
       <div style={{ minHeight: "100vh" }}>
         <aside
-          ref={restoreSidebarScroll}
-          onScroll={rememberSidebarScroll}
           aria-label={t("サイドバー")}
           className="fl-sidebar"
           style={{
             bottom: 0,
             left: 0,
-            overflowY: "auto",
-            padding: "12px",
             position: "fixed",
             top: 0,
-            width: `${SIDEBAR_WIDTH}px`,
+            width: "var(--sidebar-width)",
             zIndex: 20,
           }}
         >
@@ -202,7 +197,7 @@ export function AppShell({
           data-filo-enter={enter}
           style={{
             height: "100vh",
-            marginLeft: `${SIDEBAR_WIDTH}px`,
+            marginLeft: "var(--sidebar-width)",
             minWidth: 0,
             overflowY: "auto",
           }}
@@ -238,8 +233,6 @@ export function AppShell({
             }}
           />
           <aside
-            ref={restoreSidebarScroll}
-            onScroll={rememberSidebarScroll}
             aria-label={t("サイドバー")}
             data-filo-drawer-panel="true"
             className="fl-sidebar"
@@ -247,8 +240,6 @@ export function AppShell({
               bottom: 0,
               boxShadow: "0 0 32px var(--fl-shadow)",
               left: 0,
-              overflowY: "auto",
-              padding: "8px 12px 24px",
               position: "absolute",
               top: 0,
               transform: drawerShown ? "translateX(0)" : "translateX(-100%)",
@@ -256,7 +247,7 @@ export function AppShell({
               width: "min(320px, 88vw)",
             }}
           >
-            <SidebarNav trailing={<IconButton icon="close" label={t("閉じる")} onClick={closeDrawer} />} />
+            <SidebarNav trailing={<IconButton icon="close" size={16} label={t("閉じる")} onClick={closeDrawer} />} />
           </aside>
         </div>
       ) : null}
@@ -274,9 +265,10 @@ function AddMenu() {
     navigate(to);
   };
   return (
-    <div ref={ref} style={{ position: "relative" }}>
+    <div ref={ref} style={{ display: "flex", position: "relative" }}>
       <IconButton
         icon="plus"
+        size={16}
         label={t("追加")}
         ariaExpanded={open}
         ariaHaspopup="menu"
@@ -308,69 +300,73 @@ function SidebarNav({ trailing }: { trailing?: ReactNode }) {
   const groups = groupSubscriptionsByTag(tags, subscriptions);
 
   return (
-    <nav aria-label={t("メインナビゲーション")} className="fl-nav">
-      <div style={{ alignItems: "center", display: "flex", gap: "4px", margin: "0 0 12px", minHeight: "40px" }}>
-        <Link
-          to="/articles"
-          style={{ color: "inherit", flex: 1, fontSize: "17px", fontWeight: 700, padding: "0 6px", textDecoration: "none" }}
-        >
-          <Brand size={26} />
+    <>
+      <div className="fl-sidebar-header">
+        <Link to="/articles" className="fl-nav-row fl-nav-brand">
+          <span className="fl-nav-icon"><Brand showName={false} /></span>
+          <span className="fl-nav-label">Filo</span>
         </Link>
         <AddMenu />
         {trailing}
       </div>
-      <SidebarLink to="/articles" icon="inbox" label={t("全ての記事")} count={unreadCounts.allArticles} />
-      <SidebarLink to="/articles?readingList=1" icon="playlist" label={t("リーディングリスト")} count={unreadCounts.readingList} />
-      <SidebarLink to="/articles?bookmarked=1" icon="bookmark" label={t("ブックマーク")} />
+      <nav ref={restoreSidebarScroll} onScroll={rememberSidebarScroll} aria-label={t("メインナビゲーション")} className="fl-nav">
+        <div>
+          <SidebarLink to="/articles" icon="inbox" label={t("全ての記事")} count={unreadCounts.allArticles} />
+          <SidebarLink to="/articles?readingList=1" icon="playlist" label={t("リーディングリスト")} count={unreadCounts.readingList} />
+          <SidebarLink to="/articles?bookmarked=1" icon="bookmark" label={t("ブックマーク")} />
+        </div>
 
-      <p className="fl-nav-section">{t("フィード")}</p>
-      {groups.map((group) => {
-        if (group.items.length === 0 && group.key === "untagged") return null;
-        const unreadCount = group.items.reduce((total, subscription) => total + subscription.unreadCount, 0);
-        const label = group.key === "untagged" ? t("タグなし") : group.label;
-        const expanded = expandedTags.has(group.key);
-        const groupId = `filo-sidebar-group-${String(group.key)}`;
-        return (
-          <div key={String(group.key)}>
-            <div className="fl-nav-group">
-              <button
-                type="button"
-                className="fl-nav-disclosure"
-                aria-label={`${label}: ${expanded ? t("折りたたむ") : t("展開")}`}
-                title={`${label}: ${expanded ? t("折りたたむ") : t("展開")}`}
-                aria-expanded={expanded}
-                aria-controls={groupId}
-                onClick={() => toggleExpand(group.key)}
-              >
-                <Icon name={expanded ? "chevronDown" : "chevronRight"} size={14} />
-              </button>
-              {group.tag !== undefined ? (
-                <SidebarRowLink to={`/articles?tagId=${group.tag.id}`} label={label} count={unreadCount} />
-              ) : (
-                <button type="button" className="fl-nav-row" style={{ color: "var(--fl-muted)" }} aria-expanded={expanded} aria-controls={groupId} onClick={() => toggleExpand(group.key)}>
-                  <span className="fl-nav-label">{label}</span>
-                  {unreadCount > 0 ? <span className="fl-nav-count">{unreadCount}</span> : null}
-                </button>
-              )}
-            </div>
-            {expanded ? (
-              <div id={groupId} className="fl-nav-children">
-                {group.items.map((subscription) => (
-                  <SubscriptionLink key={subscription.id} subscription={subscription} />
-                ))}
+        <div>
+          <p className="fl-nav-section">{t("フィード")}</p>
+          {groups.map((group) => {
+            if (group.items.length === 0 && group.key === "untagged") return null;
+            const unreadCount = group.items.reduce((total, subscription) => total + subscription.unreadCount, 0);
+            const label = group.key === "untagged" ? t("タグなし") : group.label;
+            const expanded = expandedTags.has(group.key);
+            const groupId = `filo-sidebar-group-${String(group.key)}`;
+            return (
+              <div key={String(group.key)}>
+                <div className="fl-nav-group">
+                  <button
+                    type="button"
+                    className="fl-nav-disclosure"
+                    aria-label={`${label}: ${expanded ? t("折りたたむ") : t("展開")}`}
+                    title={`${label}: ${expanded ? t("折りたたむ") : t("展開")}`}
+                    aria-expanded={expanded}
+                    aria-controls={groupId}
+                    onClick={() => toggleExpand(group.key)}
+                  >
+                    <Icon name="chevronRight" size={16} />
+                  </button>
+                  {group.tag !== undefined ? (
+                    <SidebarRowLink to={`/articles?tagId=${group.tag.id}`} label={label} count={unreadCount} />
+                  ) : (
+                    <button type="button" className="fl-nav-row" style={{ color: "var(--fl-muted)" }} aria-expanded={expanded} aria-controls={groupId} onClick={() => toggleExpand(group.key)}>
+                      <span className="fl-nav-label">{label}</span>
+                      {unreadCount > 0 ? <span className="fl-nav-count">{unreadCount}</span> : null}
+                    </button>
+                  )}
+                </div>
+                <div id={groupId} className="fl-nav-children" data-expanded={expanded}>
+                  <div>
+                    {group.items.map((subscription) => (
+                      <SubscriptionLink key={subscription.id} subscription={subscription} />
+                    ))}
+                  </div>
+                </div>
               </div>
-            ) : null}
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
 
-      <div style={{ borderTop: "1px solid var(--fl-muted-border)", display: "grid", gap: "1px", marginTop: "16px", paddingTop: "12px" }}>
-        <SidebarLink to="/subscriptions" icon="rss" label={t("購読管理")} />
-        <SidebarLink to="/tags" icon="tag" label={t("タグ管理")} />
-        <SidebarLink to="/status" icon="activity" label={t("処理ステータス")} />
-        <SidebarLink to="/settings" icon="gear" label={t("設定")} />
-      </div>
-    </nav>
+        <div className="fl-nav-footer">
+          <SidebarLink to="/subscriptions" icon="rss" label={t("購読管理")} />
+          <SidebarLink to="/tags" icon="tag" label={t("タグ管理")} />
+          <SidebarLink to="/status" icon="activity" label={t("処理ステータス")} />
+          <SidebarLink to="/settings" icon="gear" label={t("設定")} />
+        </div>
+      </nav>
+    </>
   );
 }
 

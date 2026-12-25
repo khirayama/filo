@@ -96,12 +96,35 @@
   --fl-radius-lg: 12px;
   --fl-control-h: 36px;
   --fl-control-h-sm: 28px;
-  --fl-header-h: 56px;
+  --fl-header-h: var(--sb-band);
   --fl-page-gutter: 24px;
   --fl-content-width: 720px;
   --fl-font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", system-ui, sans-serif;
   --fl-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --fl-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Sidebar: five base knobs. Everything below them is derived, so changing
+     --sb-row rescales the sidebar and the page header without misaligning. */
+  --sidebar-width: 280px;
+  --sb-pad: 12px;
+  --sb-icon: 16px;
+  --sb-gap: 8px;
+  --sb-row: 32px;
+  --sb-radius: var(--fl-radius-sm);
+
+  --sb-inset: calc((var(--sb-row) - var(--sb-icon)) / 2);
+  --sb-text: calc(var(--sb-inset) + var(--sb-icon) + var(--sb-gap));
+  --sb-band: calc(var(--sb-row) + 2 * var(--sb-pad));
+  --sb-nudge: calc(var(--sb-icon) / 16);
+  --sb-section: calc(var(--sb-row) / 2);
+  --sb-label: calc(var(--sb-row) - var(--sb-pad));
+}
+
+@media (pointer: coarse) {
+  :root {
+    --sb-pad: 8px;
+    --sb-row: 44px;
+  }
 }
 
 @media (max-width: 1023px) {
@@ -155,16 +178,39 @@ textarea {
 
 /* ---------- App shell ---------- */
 
+/* The edge line is a shadow so it takes no width: the right side mirrors the
+   left from the full sidebar width. */
 .fl-sidebar {
   background: var(--fl-sidebar);
-  border-right: 1px solid var(--fl-muted-border);
+  box-shadow: inset -1px 0 0 var(--fl-muted-border);
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+
+/* Sits above the scrolling list so the add menu can open over it. */
+.fl-sidebar-header {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  height: var(--sb-band);
+  padding: var(--sb-pad);
+  position: relative;
+  z-index: 1;
+}
+
+/* IconButton sizes itself inline; here the row height decides. */
+.fl-sidebar-header .fl-icon-btn {
+  border-radius: var(--sb-radius);
+  height: var(--sb-row) !important;
+  width: var(--sb-row) !important;
 }
 
 .fl-page-header {
   align-items: center;
   background: color-mix(in srgb, var(--fl-bg) 92%, transparent);
   backdrop-filter: saturate(1.4) blur(12px);
-  border-bottom: 1px solid var(--fl-muted-border);
+  box-shadow: inset 0 -1px 0 var(--fl-muted-border);
   display: flex;
   gap: 4px;
   min-height: var(--fl-header-h);
@@ -228,26 +274,37 @@ textarea {
 /* ---------- Navigation ---------- */
 
 .fl-nav {
-  display: grid;
-  font-size: 14px;
-  gap: 1px;
-  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sb-section);
+  min-height: 0;
+  overflow-x: clip;
+  overflow-y: auto;
+  padding: max(0px, calc(var(--sb-section) - var(--sb-pad))) var(--sb-pad) var(--sb-pad);
 }
 
 .fl-nav-row {
   align-items: center;
-  border-radius: var(--fl-radius-sm);
+  border-radius: var(--sb-radius);
   color: var(--fl-text);
   display: flex;
-  gap: 10px;
-  min-height: 32px;
+  gap: var(--sb-gap);
+  height: var(--sb-row);
   min-width: 0;
-  padding: 0 8px;
+  padding: 0 var(--sb-inset);
   text-decoration: none;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .fl-nav-row:hover {
   background: var(--fl-hover);
+}
+
+/* Rows touch each other, so their focus ring is drawn inside. */
+.fl-nav-row:focus-visible,
+.fl-nav-disclosure:focus-visible {
+  outline-offset: -2px;
 }
 
 button.fl-nav-row {
@@ -273,9 +330,32 @@ button.fl-nav-row {
   color: var(--fl-muted);
   display: inline-flex;
   flex-shrink: 0;
-  height: 20px;
+  height: var(--sb-icon);
   justify-content: center;
-  width: 20px;
+  width: var(--sb-icon);
+}
+
+/* 2.25 units of the 24-unit icon grid are 1.5px at 16px. */
+.fl-nav-icon svg,
+.fl-nav-disclosure svg,
+.fl-sidebar-header .fl-icon-btn svg {
+  height: var(--sb-icon);
+  stroke-width: 2.25;
+  width: var(--sb-icon);
+}
+
+.fl-nav-brand {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* The logo file has wide margins around the mark: at this size the mark
+   itself, not the file, fills the icon column. */
+.fl-nav-brand img {
+  flex-shrink: 0;
+  height: calc(var(--sb-icon) * 1.7);
+  width: calc(var(--sb-icon) * 1.7);
 }
 
 .fl-nav-label {
@@ -286,11 +366,15 @@ button.fl-nav-row {
   white-space: nowrap;
 }
 
+/* Centered under the header's trailing button; a longer number grows to the
+   left, where the label gives way. */
 .fl-nav-count {
   color: var(--fl-muted);
   flex-shrink: 0;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  min-width: var(--sb-icon);
+  text-align: center;
 }
 
 .fl-nav-row[aria-current="page"] .fl-nav-count {
@@ -298,20 +382,27 @@ button.fl-nav-row {
 }
 
 .fl-nav-section {
+  align-items: center;
   color: var(--fl-muted);
+  display: flex;
   font-size: 12px;
   font-weight: 600;
-  margin: 20px 8px 6px;
+  height: var(--sb-label);
+  margin: 0;
+  padding: 0 var(--sb-inset) 0 calc(var(--sb-inset) + var(--sb-nudge));
+}
+
+.fl-nav-footer {
+  border-top: 1px solid var(--fl-muted-border);
+  padding-top: var(--sb-section);
 }
 
 /* A tag row: the disclosure button sits in the icon slot so labels line up
    with the plain navigation rows above. */
 .fl-nav-group {
-  align-items: center;
-  border-radius: var(--fl-radius-sm);
-  display: flex;
-  min-height: 32px;
+  border-radius: var(--sb-radius);
   position: relative;
+  transition: background-color 120ms ease;
 }
 
 .fl-nav-group:hover {
@@ -322,9 +413,9 @@ button.fl-nav-row {
   background: var(--fl-accent-soft);
 }
 
-.fl-nav-group > .fl-nav-row {
-  flex: 1;
-  padding-left: 38px;
+.fl-nav-group > .fl-nav-row,
+.fl-nav-children .fl-nav-row {
+  padding-left: var(--sb-text);
 }
 
 .fl-nav-group > .fl-nav-row:hover,
@@ -336,17 +427,18 @@ button.fl-nav-row {
   align-items: center;
   background: transparent;
   border: 0;
-  border-radius: var(--fl-radius-sm);
+  border-radius: var(--sb-radius);
   color: var(--fl-muted);
   cursor: pointer;
   display: inline-flex;
-  height: 28px;
+  height: var(--sb-row);
   justify-content: center;
-  left: 4px;
+  left: 0;
   padding: 0;
   position: absolute;
-  top: 2px;
-  width: 28px;
+  top: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+  width: var(--sb-row);
   z-index: 1;
 }
 
@@ -355,8 +447,34 @@ button.fl-nav-row {
   color: var(--fl-text);
 }
 
-.fl-nav-children .fl-nav-row {
-  padding-left: 38px;
+.fl-nav-disclosure svg {
+  transition: transform 200ms var(--fl-ease-out);
+}
+
+.fl-nav-disclosure[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+/* Folds by height while mounted; hidden rows leave the tab order. */
+.fl-nav-children {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 150ms var(--fl-ease-drawer), opacity 150ms var(--fl-ease-drawer), visibility 150ms;
+  visibility: hidden;
+}
+
+.fl-nav-children[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition-duration: 200ms;
+  visibility: visible;
+}
+
+.fl-nav-children > div {
+  min-height: 0;
+  overflow: hidden;
 }
 
 .fl-nav-children .fl-nav-row[data-stale="true"] .fl-nav-label {
@@ -859,7 +977,7 @@ button.fl-nav-row {
 
 @media (min-width: 1024px) {
   .fl-toast {
-    left: calc(50% + 140px);
+    left: calc(50% + var(--sidebar-width) / 2);
   }
 }
 
@@ -1160,8 +1278,6 @@ a.fl-article-feed:hover span {
 }
 
 @media (pointer: coarse) {
-  .fl-nav-row, .fl-nav-group { min-height: 44px; }
-  .fl-nav-disclosure { height: 40px; top: 2px; width: 32px; }
   .fl-article-row--desktop .fl-article-actions { opacity: 1; pointer-events: auto; }
 }
 
@@ -1689,7 +1805,7 @@ a.fl-article-feed:hover span {
 
 @media (min-width: 1024px) {
   .fl-pull-refresh {
-    left: calc(50% + 140px);
+    left: calc(50% + var(--sidebar-width) / 2);
   }
 }
 
