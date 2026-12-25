@@ -62,6 +62,14 @@ function plainTitle(node: unknown): string | null {
   return decodeEntities(title).replace(/\s+/g, " ").trim() || null;
 }
 
+// An RSS guid is the item's permalink unless it says otherwise.
+function permalinkGuid(guid: unknown): string | null {
+  const value = text(guid);
+  if (!value || !/^https?:\/\//i.test(value)) return null;
+  const isPermaLink = typeof guid === "object" ? (guid as Record<string, unknown>)["@_isPermaLink"] : undefined;
+  return isPermaLink === "false" ? null : value;
+}
+
 function parseDate(raw: string | null): string | null {
   if (!raw) return null;
   const date = new Date(raw);
@@ -111,7 +119,7 @@ export function parseFeed(xml: string): ParsedFeed | null {
       const guid = text(it["guid"]);
       return {
         guid: guid || null,
-        url: text(it["link"]) || null,
+        url: text(it["link"]) || permalinkGuid(it["guid"]),
         title: plainTitle(it["title"]) ?? "(untitled)",
         author: text(it["author"]) ?? text(it["dc:creator"]) ?? null,
         summary: text(it["description"]) ?? null,

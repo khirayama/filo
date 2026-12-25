@@ -107,6 +107,12 @@ describe("feed text", () => {
       <entry><id>1</id><title type="html">&lt;b&gt;Release&lt;/b&gt; 2.10</title></entry></feed>`)!;
     expect(feed.items[0]!.title).toBe("Release 2.10");
   });
+
+  it("uses a permalink guid when the item has no link", () => {
+    expect(rssItem("<guid>https://example.com/a</guid>").url).toBe("https://example.com/a");
+    expect(rssItem('<guid isPermaLink="false">https://example.com/a</guid>').url).toBeNull();
+    expect(rssItem("<guid>post-1</guid>").url).toBeNull();
+  });
 });
 
 describe("feed discovery", () => {
