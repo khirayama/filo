@@ -165,7 +165,7 @@ export function TagsPage() {
                         className="fl-input"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
-                        aria-label={`${tag.name}の名前`}
+                        aria-label={t("タグ名")}
                         required
                         autoFocus
                         style={{ flex: "1 1 160px" }}
