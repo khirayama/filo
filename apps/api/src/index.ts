@@ -196,6 +196,20 @@ const scheduledTasks: Record<string, (env: Env) => Promise<void>> = {
       .run();
   },
 
+  // An import advances with every message, so one that stood still for an hour
+  // lost its message. End it, or the client would wait for it forever.
+  async failStalledOpmlImports(env) {
+    const now = nowIso();
+    const stalledBefore = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    await env.DB.prepare(
+      `UPDATE opml_import_jobs
+       SET status = 'failed', source_xml = NULL, updated_at = ?, finished_at = ?,
+           failure_summary_json = json_insert(COALESCE(failure_summary_json, '[]'), '$[#]',
+             json_object('feedUrl', '-', 'reason', 'import stopped before it finished'))
+       WHERE status IN ('pending', 'running') AND updated_at < ?`,
+    ).bind(now, now, stalledBefore).run();
+  },
+
   // Re-enqueue extraction jobs left pending if an API request stopped between
   // reserving the row and successfully sending to Queues. A page that is still
   // pending three hours after it was requested keeps failing: give up on it.

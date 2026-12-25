@@ -91,6 +91,21 @@ describe("background jobs", () => {
     expect(sent.map((message) => "deletionJobId" in message && message.deletionJobId)).toEqual([1, 2, 3]);
   });
 
+  it("ends an OPML import that stopped advancing", async () => {
+    const now = new Date().toISOString();
+    const stalled = new Date(Date.now() - 61 * 60 * 1000).toISOString();
+    for (const [status, updatedAt] of [["running", stalled], ["running", now], ["completed", stalled]] as const) {
+      t.exec("INSERT INTO opml_import_jobs (user_id, status, source_xml, updated_at) VALUES (?, ?, '<opml/>', ?)", user.id, status, updatedAt);
+    }
+    await runCron();
+    const rows = t.rows<{ status: string; source_xml: string | null; failure_summary_json: string | null }>(
+      "SELECT status, source_xml, failure_summary_json FROM opml_import_jobs ORDER BY id",
+    );
+    expect(rows.map((row) => row.status)).toEqual(["failed", "running", "completed"]);
+    expect(rows[0]!.source_xml).toBeNull();
+    expect(JSON.parse(rows[0]!.failure_summary_json!)).toEqual([{ feedUrl: "-", reason: "import stopped before it finished" }]);
+  });
+
   it("gives up on a page extraction that stays pending for three hours", async () => {
     const ago = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
     const [first, second] = addArticles(t, createFeed(t, "https://example.com/feed"), [{}, {}]);
