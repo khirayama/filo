@@ -137,19 +137,22 @@ struct FiloIcon: View {
     var size: CGFloat = 18
     var color: Color?
     var filled = false
+    // Line width in units of the 24-unit icon grid.
+    var stroke: CGFloat = 1.8
 
-    init(_ name: FiloIconName, size: CGFloat = 18, color: Color? = nil, filled: Bool = false) {
+    init(_ name: FiloIconName, size: CGFloat = 18, color: Color? = nil, filled: Bool = false, stroke: CGFloat = 1.8) {
         self.name = name
         self.size = size
         self.color = color
         self.filled = filled
+        self.stroke = stroke
     }
 
     var body: some View {
         let shape = FiloIconShape(path: name.path)
         let glyph = ZStack {
             if filled { shape.fill() }
-            shape.stroke(style: StrokeStyle(lineWidth: 1.8 * size / 24, lineCap: .round, lineJoin: .round))
+            shape.stroke(style: StrokeStyle(lineWidth: stroke * size / 24, lineCap: .round, lineJoin: .round))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
