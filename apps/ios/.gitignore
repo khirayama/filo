@@ -6,5 +6,7 @@ ios_*.png
 .DS_Store
 *.log
 **/GoogleService-Info.plist
-LocalSecrets.plist
+LocalSecrets*.plist
+!LocalSecrets*.template.plist
+*.mobileprovision
 **/*.xcconfig
