@@ -114,9 +114,11 @@ async function fetchFeedDocument(feedUrl: string, headers: Record<string, string
 
   const alternate = alternateTrailingSlashUrl(feedUrl);
   if (!alternate) throw new Error(primary.error);
-  const fallback = await fetchFeedDocumentAt(alternate, headers);
-  if (!fallback.error) return fallback;
-  throw new Error(fallback.error);
+  // The alternate form is only a guess, so its failure must not hide why the
+  // stored URL failed.
+  const fallback = await fetchFeedDocumentAt(alternate, headers).catch(() => null);
+  if (fallback && !fallback.error) return fallback;
+  throw new Error(primary.error);
 }
 
 // Keep the stored URL aligned with the feed's permanent redirect or self link.

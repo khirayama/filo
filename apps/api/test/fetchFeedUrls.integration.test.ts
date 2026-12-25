@@ -107,4 +107,12 @@ describe("URLs stored by a feed fetch", () => {
     await fetchWith(xml);
     expect(homePageRequests()).toBe(1);
   });
+
+  it("reports why the stored URL failed, not its trailing-slash variant", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      new Response("", { status: url.endsWith("/") ? 404 : 503 })));
+    await runFetchFeed({ DB: t.db } as unknown as Env, feedId, "refresh");
+    expect(t.rows<{ last_error: string }>("SELECT last_error FROM feed_fetch_states")[0]!.last_error)
+      .toBe("feed responded with status 503");
+  });
 });
