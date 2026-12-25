@@ -161,6 +161,7 @@ struct SettingsScreen: View {
             FiloCardRow {
                 HStack(spacing: 8) {
                     FiloButton("インポート") { showImporter = true }
+                        .disabled(importJob?.status == "pending" || importJob?.status == "running")
                     FiloButton("エクスポート") { Task { await exportOpml() } }
                     if let exportedFileURL {
                         ShareLink(item: exportedFileURL) {
