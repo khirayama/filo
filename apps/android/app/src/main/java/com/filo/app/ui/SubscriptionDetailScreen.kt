@@ -100,6 +100,7 @@ fun SubscriptionDetailScreen(
     var isLoading by remember { mutableStateOf(!saved.loaded) }
     var isGone by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<AppText?>(null) }
+    var loadMoreError by remember { mutableStateOf<AppText?>(null) }
     var isRefreshingFeed by remember { mutableStateOf(false) }
     var refreshNotice by remember { mutableStateOf<AppText?>(null) }
     var isMarkingAllRead by remember { mutableStateOf(false) }
@@ -142,6 +143,7 @@ fun SubscriptionDetailScreen(
         val requestFilters = filters()
         if (newArticleBaseline?.first != requestFilters) hasNewArticles = false
         isLoadingMore = false
+        loadMoreError = null
         nextCursor = null
         try {
             val page = ApiClient.listArticles(requestFilters)
@@ -166,6 +168,7 @@ fun SubscriptionDetailScreen(
         val requestGeneration = articleGeneration.get()
         val requestFilters = filters()
         isLoadingMore = true
+        loadMoreError = null
         scope.launch {
             try {
                 val page = ApiClient.listArticles(requestFilters, cursor = cursor)
@@ -175,7 +178,7 @@ fun SubscriptionDetailScreen(
                 }
             } catch (e: Exception) {
                 if (requestGeneration == articleGeneration.get() && requestFilters == filters()) {
-                    errorMessage = ErrorMessages.forErrorText(e)
+                    loadMoreError = ErrorMessages.forErrorText(e)
                 }
             } finally {
                 if (requestGeneration == articleGeneration.get()) isLoadingMore = false
@@ -591,11 +594,20 @@ fun SubscriptionDetailScreen(
                                 onToggleReadingList = { patchState(article, inReadingList = !article.userState.inReadingList) },
                                 onToggleBookmark = { patchState(article, isBookmarked = !article.userState.isBookmarked) },
                             )
-                            if (index >= (articles.size - 4).coerceAtLeast(0) && nextCursor != null) {
-                                LaunchedEffect(article.id) { loadMore() }
+                            if (index >= (articles.size - 4).coerceAtLeast(0) && nextCursor != null && loadMoreError == null) {
+                                LaunchedEffect(article.id, nextCursor) { loadMore() }
                             }
                         }
                         if (isLoadingMore) item { FiloSpinner() }
+                        loadMoreError?.let { message ->
+                            item {
+                                FiloErrorBox(
+                                    tr(message),
+                                    modifier = Modifier.padding(horizontal = Filo.Gutter, vertical = 16.dp),
+                                    onRetry = { loadMore() },
+                                )
+                            }
+                        }
                     }
                 }
                 NewArticlesNotice(

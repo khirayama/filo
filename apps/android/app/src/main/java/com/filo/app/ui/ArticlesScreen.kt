@@ -444,12 +444,22 @@ fun ArticlesScreen(
                                 onToggleBookmark = { vm.patchState(article, isBookmarked = !article.userState.isBookmarked) },
                             )
                             // Feedly-style infinite scroll: fetch the next page near the end.
-                            if (index >= (articles.size - 4).coerceAtLeast(0) && nextCursor != null && errorMessage == null) {
-                                LaunchedEffect(article.id) { vm.loadMore() }
+                            if (index >= (articles.size - 4).coerceAtLeast(0) && nextCursor != null && errorMessage == null && vm.loadMoreError == null) {
+                                // Keyed by the cursor too: a page without new rows keeps loading.
+                                LaunchedEffect(article.id, nextCursor) { vm.loadMore() }
                             }
                         }
                         if (isLoadingMore) {
                             item { FiloSpinner() }
+                        }
+                        vm.loadMoreError?.let { message ->
+                            item {
+                                FiloErrorBox(
+                                    tr(message),
+                                    modifier = Modifier.padding(horizontal = Filo.Gutter, vertical = 16.dp),
+                                    onRetry = { vm.loadMore() },
+                                )
+                            }
                         }
                         }
                     }

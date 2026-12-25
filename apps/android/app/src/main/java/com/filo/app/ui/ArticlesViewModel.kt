@@ -30,6 +30,7 @@ class ArticlesViewModel : ViewModel() {
     var isLoading by mutableStateOf(true)
     var isLoadingMore by mutableStateOf(false)
     var errorMessage by mutableStateOf<AppText?>(null)
+    var loadMoreError by mutableStateOf<AppText?>(null)
     var openInBrowserByDefault by mutableStateOf(false)
     var markReadOnOpen by mutableStateOf(false)
     var theme by mutableStateOf<String?>(null)
@@ -129,6 +130,7 @@ class ArticlesViewModel : ViewModel() {
         var requestFilters = filters()
         isLoading = true
         isLoadingMore = false
+        loadMoreError = null
         nextCursor = null
         errorMessage = null
         try {
@@ -175,6 +177,7 @@ class ArticlesViewModel : ViewModel() {
         val requestGeneration = articleGeneration
         val requestFilters = filters()
         isLoadingMore = true
+        loadMoreError = null
         viewModelScope.launch {
             try {
                 val page = ApiClient.listArticles(requestFilters, cursor = cursor)
@@ -184,7 +187,7 @@ class ArticlesViewModel : ViewModel() {
                 }
             } catch (e: Exception) {
                 if (requestGeneration == articleGeneration && requestFilters == filters()) {
-                    errorMessage = ErrorMessages.forErrorText(e)
+                    loadMoreError = ErrorMessages.forErrorText(e)
                 }
             } finally {
                 if (requestGeneration == articleGeneration) isLoadingMore = false
