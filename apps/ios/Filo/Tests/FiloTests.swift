@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Filo
 
@@ -23,6 +24,12 @@ struct FiloTests {
         let shown = [article(3, read: true), article(2)]
         #expect(appendingArticlePage([article(1), article(3, read: true)], to: shown) == [article(3, read: true), article(2), article(1)])
         #expect(appendingArticlePage([article(3, read: true)], to: shown) == shown)
+    }
+
+    @Test func tagColorsKeepTheirHexValue() {
+        #expect(Color(hex: 0x3B82F6).toHex() == "#3B82F6")
+        #expect(Color(white: 1).toHex() == "#FFFFFF")
+        #expect(Color(.displayP3, red: 1, green: 0, blue: 0).toHex() == "#FF0000")
     }
 
     @Test func failedBulkReadRestoresHiddenRowsWithoutAnotherRequest() {

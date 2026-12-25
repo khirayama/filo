@@ -200,10 +200,10 @@ private func parseHexColor(_ hex: String) -> Color? {
 
 extension Color {
     func toHex() -> String {
-        guard let components = UIColor(self).cgColor.components, components.count >= 3 else { return "" }
-        let r = Int(components[0] * 255)
-        let g = Int(components[1] * 255)
-        let b = Int(components[2] * 255)
-        return String(format: "#%02X%02X%02X", r, g, b)
+        // getRed also converts grayscale colors; wide-gamut values can leave 0...1.
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+        guard UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: nil) else { return "" }
+        let channels = [red, green, blue].map { Int((min(max($0, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", channels[0], channels[1], channels[2])
     }
 }
