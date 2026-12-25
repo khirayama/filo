@@ -313,6 +313,9 @@ describe("util", () => {
   it("converts html to text", () => {
     expect(htmlToText("<p>Hello <b>world</b></p><script>alert(1)</script>")).toBe("Hello world");
   });
+  it("decodes entities once", () => {
+    expect(htmlToText("<p>&iquest;Qu&eacute;?&nbsp;&mdash; &amp;lt;b&amp;gt; &unknown;</p>")).toBe("¿Qué? — &lt;b&gt; &unknown;");
+  });
   it("preserves meaningful img alt text", () => {
     expect(htmlToText('<p>See <img src="x.png" alt="chart showing growth"> below</p>')).toBe(
       "See chart showing growth below"

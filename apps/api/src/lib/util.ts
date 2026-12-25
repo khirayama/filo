@@ -52,8 +52,38 @@ export function randomToken(prefix: string): string {
   return `${prefix}_${body}`;
 }
 
+// Latin-1 letters and signs in code point order from U+00A0.
+const LATIN1_ENTITIES = (
+  "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr " +
+  "deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest " +
+  "Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml " +
+  "ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig " +
+  "agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml " +
+  "eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml"
+).split(" ");
+
+const NAMED_ENTITIES = new Map<string, string>([
+  ...LATIN1_ENTITIES.map((name, index) => [name, String.fromCodePoint(0xa0 + index)] as const),
+  ["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", '"'], ["apos", "'"],
+  ["ndash", "–"], ["mdash", "—"], ["lsquo", "‘"], ["rsquo", "’"], ["sbquo", "‚"],
+  ["ldquo", "“"], ["rdquo", "”"], ["bdquo", "„"], ["lsaquo", "‹"], ["rsaquo", "›"],
+  ["hellip", "…"], ["bull", "•"], ["trade", "™"], ["euro", "€"],
+  ["larr", "←"], ["uarr", "↑"], ["rarr", "→"], ["darr", "↓"],
+  ["ensp", " "], ["emsp", " "], ["thinsp", " "], ["zwnj", ""], ["zwj", "\u200d"],
+]);
+
+// Decodes in one pass, so "&amp;lt;" yields "&lt;" and is not decoded twice.
+// Unknown names are left as written.
+export function decodeEntities(value: string): string {
+  return value.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z][a-z0-9]*));/gi, (match, hex?: string, dec?: string, name?: string) => {
+    if (hex) return safeFromCodePoint(parseInt(hex, 16));
+    if (dec) return safeFromCodePoint(parseInt(dec, 10));
+    return NAMED_ENTITIES.get(name!) ?? NAMED_ENTITIES.get(name!.toLowerCase()) ?? match;
+  });
+}
+
 export function htmlToText(html: string): string {
-  return html
+  const text = html
     .replace(/<(script|style|noscript|svg|iframe|template)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<img\b[^>]*\salt\s*=\s*"([^"]{4,200})"[^>]*>/gi, " $1 ")
@@ -61,16 +91,9 @@ export function htmlToText(html: string): string {
     .replace(/<img\b[^>]*>/gi, " ")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|h[1-6]|blockquote|tr|section|article)>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => safeFromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => safeFromCodePoint(parseInt(dec, 10)))
-    .replace(/[ \t\r\f\v]+/g, " ")
+    .replace(/<[^>]+>/g, " ");
+  return decodeEntities(text)
+    .replace(/[ \u00a0\t\r\f\v]+/g, " ")
     .replace(/\n{2,}/g, "\n\n")
     .trim();
 }
