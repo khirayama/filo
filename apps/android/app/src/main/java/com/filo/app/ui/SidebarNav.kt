@@ -46,9 +46,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -92,7 +92,11 @@ fun FiloDrawer(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .shadow(32.dp)
+                    // A closed drawer waits just off the left edge, where its
+                    // shadow would still reach into the screen.
+                    .graphicsLayer {
+                        shadowElevation = if (drawerState.currentOffset > -size.width) 32.dp.toPx() else 0f
+                    }
                     .background(colors.sidebar),
             ) { drawerContent() }
         },
