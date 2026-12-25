@@ -195,15 +195,14 @@ struct StatusScreen: View {
     // Per-row job badge: only while something is queued, running, or broken.
     @ViewBuilder
     private func jobBadge(_ job: FeedJob) -> some View {
-        let label = L10n.string("取得")
         if job.stalled {
-            FiloBadge(label: label + L10n.string("中断"), tone: .danger)
+            FiloBadge(label: "取得中断", tone: .danger)
         } else if job.status == "failed" {
-            FiloBadge(label: label + L10n.string("失敗"), tone: .danger)
+            FiloBadge(label: "取得失敗", tone: .danger)
         } else if job.status == "running" {
-            FiloBadge(label: label + L10n.string("中"), tone: .warn)
+            FiloBadge(label: "取得中", tone: .warn)
         } else {
-            FiloBadge(label: label + L10n.string("待ち"), tone: .warn)
+            FiloBadge(label: "取得待ち", tone: .warn)
         }
     }
 

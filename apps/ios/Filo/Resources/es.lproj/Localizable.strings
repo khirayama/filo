@@ -165,9 +165,9 @@
 "削除完了" = "Eliminada";
 "危険な操作" = "Acciones peligrosas";
 "原文の言語を判定できませんでした。" = "No se pudo detectar el idioma original.";
-"取得" = "Obtener";
 "取得に時間がかかっています。あとで再度更新してください。" = "La obtención está tardando. Inténtalo más tarde.";
 "取得中" = "Obteniendo";
+"取得中断" = "Obtención interrumpida";
 "取得中…" = "Obteniendo…";
 "取得対象のフィードがありません。" = "No hay feeds para obtener.";
 "取得日時が新しい順" = "Obtenidos más recientemente";
@@ -248,13 +248,11 @@
 "追加 %ld / スキップ %ld / 失敗 %ld" = "Añadidas %ld / Omitidas %ld / Fallidas %ld";
 "最終公開 %@" = "Última publicación %@";
 "このフィードを取得" = "Obtener este feed";
-"中" = "en curso";
 "中断" = "Interrumpido";
 "初回取得を再試行" = "Reintentar obtención inicial";
 "取得失敗" = "Error al obtener";
 "取得待ち" = "Pendiente de obtención";
 "失敗" = "Error";
-"待ち" = "pendiente";
 "更新異常" = "Error de actualización";
 "記事" = "artículos";
 "読み上げを停止" = "Detener lectura";

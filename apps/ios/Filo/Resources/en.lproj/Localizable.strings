@@ -164,9 +164,9 @@
 "削除完了" = "Deleted";
 "危険な操作" = "Dangerous actions";
 "原文の言語を判定できませんでした。" = "Could not detect the original language.";
-"取得" = "Fetch";
 "取得に時間がかかっています。あとで再度更新してください。" = "Fetching is taking longer than expected. Try again later.";
 "取得中" = "Fetching";
+"取得中断" = "Fetch interrupted";
 "取得中…" = "Fetching…";
 "取得対象のフィードがありません。" = "There are no feeds to fetch.";
 "取得日時が新しい順" = "Newest fetched first";
@@ -247,13 +247,11 @@
 "追加 %ld / スキップ %ld / 失敗 %ld" = "Added %ld / Skipped %ld / Failed %ld";
 "最終公開 %@" = "Last published %@";
 "このフィードを取得" = "Fetch this feed";
-"中" = "running";
 "中断" = "stalled";
 "初回取得を再試行" = "Retry initial fetch";
 "取得失敗" = "Fetch failed";
 "取得待ち" = "Waiting to fetch";
 "失敗" = "failed";
-"待ち" = "pending";
 "更新異常" = "Update error";
 "記事" = "articles";
 "読み上げを停止" = "Stop reading aloud";
