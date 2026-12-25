@@ -1754,7 +1754,6 @@ a.fl-article-feed:hover span {
   }
 }
 
-/* Float over the list so detecting arrivals never moves the reading position. */
 /* ---------- Screen changes ---------- */
 
 @keyframes fl-enter-push {
@@ -1808,6 +1807,7 @@ a.fl-article-feed:hover span {
   }
 }
 
+/* Float over the list so detecting arrivals never moves the reading position. */
 .fl-new-articles {
   position: sticky;
   top: calc(var(--fl-header-h) + 12px);

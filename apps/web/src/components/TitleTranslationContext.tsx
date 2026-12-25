@@ -8,7 +8,6 @@ import {
   type TitleTranslationStatus,
 } from "../lib/titleTranslator";
 import { useAppData } from "./AppDataContext";
-import { IconButton } from "./ui";
 
 // 一覧タイトルの翻訳は手動トグルでのみ起動する(SPEC/APP.md)。翻訳は端末内で走り、
 // 結果はサーバーへ送らない。状態は画面をまたいで共有し、端末ローカルに永続する。
@@ -240,19 +239,4 @@ export function useTitleTranslation(): TitleTranslation {
   const value = useContext(TitleTranslationContext);
   if (!value) throw new Error("useTitleTranslation must be used within TitleTranslationProvider");
   return value;
-}
-
-// 一覧のヘッダーに置く翻訳トグル。端末内翻訳が使えないブラウザでは何も出さない。
-export function TitleTranslationToggle() {
-  const { t } = useAppData();
-  const { supported, enabled, translating, toggle } = useTitleTranslation();
-  if (!supported) return null;
-  return (
-    <IconButton
-      icon="translate"
-      label={translating ? t("翻訳中…") : enabled ? t("原文タイトルに戻す") : t("タイトルを翻訳")}
-      active={enabled}
-      onClick={toggle}
-    />
-  );
 }

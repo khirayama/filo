@@ -146,7 +146,7 @@ export function StatusPage() {
 
   const rowState = (sub: StatusSubscription) => {
     const fetchBusy = isActiveJob(sub.fetchJob) || (refreshing && busy?.target === sub.feedId);
-    const rawError = sub.fetchJob?.status === "failed" ? sub.fetchJob.lastError ?? sub.lastError : hasFetchAttention(sub) ? sub.lastError : null;
+    const rawError = sub.fetchJob?.status === "failed" ? sub.fetchJob.lastError ?? sub.lastError : hasAttention(sub) ? sub.lastError : null;
     return { fetchBusy, rowError: rawError ? feedFetchErrorMessage(rawError, language) : null };
   };
 
@@ -316,10 +316,6 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function hasAttention(sub: StatusSubscription): boolean {
-  return hasFetchAttention(sub);
-}
-
-function hasFetchAttention(sub: StatusSubscription): boolean {
   return sub.consecutiveFailures > 0 || sub.fetchJob?.status === "failed" || sub.lastResult === "error";
 }
 
@@ -355,7 +351,7 @@ function compareSubscriptions(
 }
 
 function fetchStatusRank(sub: StatusSubscription): number {
-  if (hasFetchAttention(sub)) return 0;
+  if (hasAttention(sub)) return 0;
   if (sub.fetchJob?.stalled) return 1;
   if (sub.fetchJob?.status === "running") return 2;
   if (sub.fetchJob?.status === "pending") return 3;
