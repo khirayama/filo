@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.filo.app.LanguagePreference
 import com.filo.app.ThemePreference
 import com.filo.app.api.ApiClient
+import com.filo.app.api.ApiException
 import com.filo.app.api.ErrorMessages
 import com.filo.app.api.OpmlImportJob
 import com.filo.app.api.UserSettings
@@ -152,7 +153,12 @@ fun SettingsScreen(
                 importJob = job
                 while (job.status == "pending" || job.status == "running") {
                     delay(3000)
-                    job = ApiClient.getOpmlImport(job.jobId)
+                    // The import goes on server-side; a dropped connection only skips one check.
+                    job = try {
+                        ApiClient.getOpmlImport(job.jobId)
+                    } catch (e: ApiException) {
+                        if (e.code == "network_error") job else throw e
+                    }
                     importJob = job
                 }
             } catch (e: Exception) {
