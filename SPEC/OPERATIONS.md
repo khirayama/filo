@@ -148,7 +148,7 @@ iOS → Android の順に配布する。途中で失敗した場合は、失敗�
 
 すべてのジョブは少なくとも1回実行される前提で冪等にする。キューの `max_retries` は `5`、リトライは `60` 秒遅延で再投入する。
 
-cron（毎時）は due な active feed の refresh、失敗した account deletion job の再投入、10 分以上停滞した本文抽出 job の再投入、operational log と本文抽出 cache の retention を行う。新しい feed fetch の初回取得はユーザーの購読操作から始まる。
+cron（毎時）は due な active feed の refresh、失敗または 10 分以上停滞した account deletion job の再投入、10 分以上停滞した本文抽出 job の再投入（要求から 3 時間を過ぎても終わらなければ `error` にする）、1 時間以上進まない OPML import job の `failed` への確定、operational log と本文抽出 cache の retention を行う。新しい feed fetch の初回取得はユーザーの購読操作から始まる。
 
 ### feed fetch
 
@@ -188,14 +188,15 @@ publisher 尊重ルール:
 
 - 非同期 job とし、partial success を許容する
 - XML external entity は無効化し、outline 件数と file size に上限を設ける
-- worker 障害時は同一 job を再開せず、新規 import の再実行で回復する
+- Workers Free は 1 回の実行につき D1 query と外部 fetch が各 `50` 件までなので、1 メッセージで outline を `3` 件ずつ処理し、続きを同じ job の次のメッセージへ渡す。位置は記録済みの件数から求め、キューの再配送でも処理済みの outline を数え直さない
+- 再配送も尽きた job は再開せず、新規 import の再実行で回復する
 
 ### account deletion
 
 - 受付時に tombstone と `account_deletion_jobs` を先に記録し、常に `202 Accepted` と短期 `deletionToken` を返す
 - tombstone 作成後は Better Auth identity deletion の成否にかかわらず、通常サインイン時の upsert 対象から除外する
 - Better Auth identity deletion 成功後に user-owned data を削除する。shared data は削除しない
-- 失敗時は `failed` として記録し、cron が `attempt_count < 5` の job を毎時再投入する
+- 失敗時は `failed` として記録し、cron が `attempt_count < 5` の job を毎時再投入する。`10m` 以上更新の無い `pending/running` も、メッセージが失われたものとして同じ条件で再投入する
 
 ## Observability
 
