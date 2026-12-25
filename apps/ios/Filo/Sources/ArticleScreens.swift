@@ -16,6 +16,7 @@ final class ArticlesViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var isLoadingMore = false
     @Published var errorMessage: String?
+    @Published var loadMoreError: String?
     @Published var tags: [Tag] = []
     @Published var subscriptions: [Subscription] = []
     @Published var unreadCounts = UnreadCounts(allArticles: 0, readingList: 0)
@@ -166,6 +167,7 @@ final class ArticlesViewModel: ObservableObject {
         guard let cursor = nextCursor, !isLoadingMore else { return }
         let currentGeneration = articleGeneration
         isLoadingMore = true
+        loadMoreError = nil
         do {
             let result = try await APIClient.shared.listArticles(filters: filters, cursor: cursor)
             guard articleGeneration == currentGeneration else { return }
@@ -173,7 +175,7 @@ final class ArticlesViewModel: ObservableObject {
             nextCursor = result.nextCursor
         } catch {
             if articleGeneration == currentGeneration {
-                errorMessage = ErrorMessages.message(for: error)
+                loadMoreError = ErrorMessages.message(for: error)
             }
         }
         if articleGeneration == currentGeneration { isLoadingMore = false }
@@ -192,6 +194,7 @@ final class ArticlesViewModel: ObservableObject {
         articleGeneration += 1
         if newArticleBaseline?.filters != filters { hasNewArticles = false }
         isLoadingMore = false
+        loadMoreError = nil
     }
 
     func selectView(tagId: Int? = nil, readingList: Bool = false, bookmarked: Bool = false) {
@@ -595,16 +598,22 @@ struct ArticlesScreen: View {
                 )
                 .filoListRow()
                 .id(article.id)
-                .onAppear {
-                    visibleArticleIds.insert(article.id)
-                    if model.errorMessage == nil && index >= max(model.articles.count - 4, 0) {
-                        Task { await model.loadMore() }
-                    }
+                .onAppear { visibleArticleIds.insert(article.id) }
+                // Keyed by the cursor: a page without new rows keeps loading. The
+                // inner task outlives the row when it scrolls away.
+                .task(id: model.errorMessage == nil && model.loadMoreError == nil && index >= model.articles.count - 4 ? model.nextCursor : nil) {
+                    guard model.errorMessage == nil, model.loadMoreError == nil, index >= model.articles.count - 4 else { return }
+                    Task { await model.loadMore() }
                 }
                 .onDisappear { visibleArticleIds.remove(article.id) }
             }
             if model.isLoadingMore {
                 FiloSpinner().filoListRow()
+            }
+            if let error = model.loadMoreError {
+                FiloErrorBox(message: error) { Task { await model.loadMore() } }
+                    .padding(FiloMetrics.gutter)
+                    .filoListRow()
             }
         }
     }

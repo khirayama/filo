@@ -19,6 +19,7 @@ final class SubscriptionDetailViewModel: ObservableObject {
     @Published var isLoadingMore = false
     @Published var isGone = false
     @Published var errorMessage: String?
+    @Published var loadMoreError: String?
     @Published var openInBrowserByDefault = false
     @Published var markReadOnOpen = false
     @Published var isMarkingAllRead = false
@@ -118,6 +119,7 @@ final class SubscriptionDetailViewModel: ObservableObject {
         guard let cursor = nextCursor, !isLoadingMore else { return }
         let currentGeneration = articleGeneration
         isLoadingMore = true
+        loadMoreError = nil
         do {
             let result = try await APIClient.shared.listArticles(filters: filters, cursor: cursor)
             guard articleGeneration == currentGeneration else { return }
@@ -125,7 +127,7 @@ final class SubscriptionDetailViewModel: ObservableObject {
             nextCursor = result.nextCursor
         } catch {
             if articleGeneration == currentGeneration {
-                errorMessage = ErrorMessages.message(for: error)
+                loadMoreError = ErrorMessages.message(for: error)
             }
         }
         if articleGeneration == currentGeneration { isLoadingMore = false }
@@ -144,6 +146,7 @@ final class SubscriptionDetailViewModel: ObservableObject {
         articleGeneration += 1
         if newArticleBaseline?.filters != filters { hasNewArticles = false }
         isLoadingMore = false
+        loadMoreError = nil
     }
 
     // Apply the change before the request so the row answers the tap at once;
@@ -523,16 +526,20 @@ struct SubscriptionDetailScreen: View {
                         )
                         .filoListRow()
                         .id(article.id)
-                        .onAppear {
-                            visibleArticleIds.insert(article.id)
-                            if index >= max(model.articles.count - 4, 0) {
-                                Task { await model.loadMore() }
-                            }
+                        .onAppear { visibleArticleIds.insert(article.id) }
+                        .task(id: model.loadMoreError == nil && index >= model.articles.count - 4 ? model.nextCursor : nil) {
+                            guard model.loadMoreError == nil, index >= model.articles.count - 4 else { return }
+                            Task { await model.loadMore() }
                         }
                         .onDisappear { visibleArticleIds.remove(article.id) }
                     }
                     if model.isLoadingMore {
                         FiloSpinner().filoListRow()
+                    }
+                    if let error = model.loadMoreError {
+                        FiloErrorBox(message: error) { Task { await model.loadMore() } }
+                            .padding(FiloMetrics.gutter)
+                            .filoListRow()
                     }
                 }
             }
