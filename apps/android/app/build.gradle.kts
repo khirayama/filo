@@ -102,7 +102,8 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file(releaseKeystorePath)
+            // Debug builds work without a keystore; release builds validate it above.
+            if (releaseKeystorePath.isNotBlank()) storeFile = rootProject.file(releaseKeystorePath)
             storePassword = releaseKeystorePassword
             keyAlias = releaseKeyAlias
             keyPassword = releaseKeyPassword
