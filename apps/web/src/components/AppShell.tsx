@@ -220,31 +220,15 @@ export function AppShell({
           aria-label={t("メニュー")}
           style={{ inset: 0, position: "fixed", zIndex: 30 }}
         >
-          <div
-            aria-hidden="true"
-            onClick={closeDrawer}
-            data-filo-drawer-scrim="true"
-            style={{
-              background: "var(--fl-scrim)",
-              inset: 0,
-              opacity: drawerShown ? 1 : 0,
-              position: "absolute",
-              transition: `opacity ${DRAWER_ANIMATION_MS}ms var(--fl-ease-out)`,
-            }}
-          />
           <aside
             aria-label={t("サイドバー")}
             data-filo-drawer-panel="true"
             className="fl-sidebar"
             style={{
-              bottom: 0,
-              boxShadow: "0 0 32px var(--fl-shadow)",
-              left: 0,
+              inset: 0,
               position: "absolute",
-              top: 0,
               transform: drawerShown ? "translateX(0)" : "translateX(-100%)",
               transition: `transform ${DRAWER_ANIMATION_MS}ms var(--fl-ease-drawer)`,
-              width: "min(320px, 88vw)",
             }}
           >
             <SidebarNav trailing={<IconButton icon="close" size={16} label={t("閉じる")} onClick={closeDrawer} />} />

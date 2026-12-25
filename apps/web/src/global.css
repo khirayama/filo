@@ -1381,7 +1381,6 @@ a.fl-article-feed:hover span {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-filo-drawer-scrim],
   [data-filo-drawer-panel],
   .fl-switch,
   .fl-switch::after {
