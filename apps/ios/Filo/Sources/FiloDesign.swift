@@ -522,7 +522,9 @@ struct FiloToast: View {
             .padding(.bottom, 24)
             .allowsHitTesting(false)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
-            .accessibilityAddTraits(.updatesFrequently)
+            // A notice outside the focused element is silent unless it is announced.
+            .onAppear { AccessibilityNotification.Announcement(message).post() }
+            .onChange(of: message) { AccessibilityNotification.Announcement(message).post() }
     }
 }
 
