@@ -89,6 +89,18 @@ fun SettingsScreen(
     ) {
         scope.launch {
             val previous = settings
+            // Only the fields this call sent, so that a change still in flight keeps its value.
+            fun mergeSent(source: UserSettings): UserSettings {
+                val current = settings ?: return source
+                return current.copy(
+                    theme = if (theme != null) source.theme else current.theme,
+                    language = if (language != null) source.language else current.language,
+                    readableLanguages = if (readableLanguages != null) source.readableLanguages else current.readableLanguages,
+                    articleSortOrder = if (articleSortOrder != null) source.articleSortOrder else current.articleSortOrder,
+                    openInBrowserByDefault = if (openInBrowserByDefault != null) source.openInBrowserByDefault else current.openInBrowserByDefault,
+                    markReadOnOpen = if (markReadOnOpen != null) source.markReadOnOpen else current.markReadOnOpen,
+                )
+            }
             if (language != null) LanguagePreference.set(context, language)
             if (theme != null) ThemePreference.set(context, theme)
             settings = previous?.copy(
@@ -113,16 +125,17 @@ fun SettingsScreen(
                 ).filter { it.second != null }.forEach { (setting, value) ->
                     com.filo.app.Analytics.track("settings_change", mapOf("setting" to setting, "value" to value.toString()))
                 }
-                ThemePreference.set(context, updatedSettings.theme)
-                LanguagePreference.set(context, updatedSettings.language)
-                translations.configure(updatedSettings.language, updatedSettings.readableLanguages)
-                settings = updatedSettings
+                val merged = mergeSent(updatedSettings)
+                ThemePreference.set(context, merged.theme)
+                LanguagePreference.set(context, merged.language)
+                translations.configure(merged.language, merged.readableLanguages)
+                settings = merged
             } catch (e: Exception) {
-                previous?.let {
-                    ThemePreference.set(context, it.theme)
-                    LanguagePreference.set(context, it.language)
+                previous?.let(::mergeSent)?.let { restored ->
+                    ThemePreference.set(context, restored.theme)
+                    LanguagePreference.set(context, restored.language)
+                    settings = restored
                 }
-                settings = previous
                 errorMessage = ErrorMessages.forErrorText(e)
             }
         }
