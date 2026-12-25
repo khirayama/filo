@@ -86,6 +86,27 @@ export async function createSubscription(
   ];
   if (tagIds.length > 0) await attachTagsStatement(db, subscriptionId, tagIds, now).run();
 
-  if (!isReady) await jobs.send({ jobType: "fetch_feed", feedId, reason: "initial", attempt: 1 });
+  if (!isReady) await enqueueInitialFetch(db, jobs, subscriptionId, feedId, "initial");
   return subscriptionId;
+}
+
+// Without its queue message a subscription would show "fetching" forever, so a
+// failed send is recorded as a failed first fetch, which the user can retry.
+export async function enqueueInitialFetch(
+  db: D1Database,
+  jobs: Queue<JobMessage>,
+  subscriptionId: number,
+  feedId: number,
+  reason: "initial" | "retry_initial",
+): Promise<void> {
+  try {
+    await jobs.send({ jobType: "fetch_feed", feedId, reason, attempt: 1 });
+  } catch (error) {
+    console.error("could not enqueue the initial fetch:", error);
+    await db.prepare(
+      `UPDATE subscriptions
+       SET initial_fetch_status = 'failed', initial_fetch_error_code = 'internal_error', updated_at = ?
+       WHERE id = ? AND initial_fetch_status = 'fetching'`,
+    ).bind(nowIso(), subscriptionId).run();
+  }
 }

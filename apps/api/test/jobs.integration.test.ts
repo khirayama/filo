@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env, JobMessage } from "../src/env";
 import worker from "../src/index";
 import { OUTLINES_PER_MESSAGE, runOpmlImport } from "../src/jobs/opmlImport";
+import { createSubscription } from "../src/lib/subscriptions";
 import { addArticles, createClient, createFeed, createUser, type TestUser } from "./support/app";
 import { createTestD1, type TestD1 } from "./support/d1";
 
@@ -73,6 +74,14 @@ describe("background jobs", () => {
       expect(created_count + skipped_count + failed_count).toBe(OUTLINES_PER_MESSAGE);
       expect(importMessages()).toHaveLength(1);
     });
+  });
+
+  it("marks the first fetch failed when it cannot be queued", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    const queue = { send: async () => { throw new Error("queue down"); } } as unknown as Queue<JobMessage>;
+    const id = await createSubscription(t.db, queue, user.id, createFeed(t, "https://example.com/feed"), { customTitle: null });
+    expect(id).not.toBeNull();
+    expect(t.rows("SELECT initial_fetch_status AS status FROM subscriptions")).toEqual([{ status: "failed" }]);
   });
 
   it("retries failed and stalled account deletions from cron", async () => {

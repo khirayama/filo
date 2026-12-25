@@ -9,7 +9,7 @@ import {
 } from "../lib/serialize";
 import { withDefaultScheme } from "../lib/net";
 import { parseUpToArticleId, recountReadingListUnreadMutation, recountSubscriptionUnreadMutation } from "../lib/readCursor";
-import { createSubscription, findOrCreateFeed } from "../lib/subscriptions";
+import { createSubscription, enqueueInitialFetch, findOrCreateFeed } from "../lib/subscriptions";
 import { attachTagsStatement, ownedTagIds, tagIdsForSubscriptions } from "../lib/tagops";
 import { nowIso, parseId, parseLimit, toIso } from "../lib/util";
 
@@ -167,7 +167,7 @@ export const subscriptionRoutes = new Hono<AppContext>()
     )
       .bind(now, now, subscriptionId)
       .run();
-    await c.env.JOBS.send({ jobType: "fetch_feed", feedId: row.feed_id, reason: "retry_initial", attempt: 1 });
+    await enqueueInitialFetch(c.env.DB, c.env.JOBS, subscriptionId, row.feed_id, "retry_initial");
     const updated = await loadSubscription(c.env.DB, user.id, subscriptionId);
     return c.json({ data: await serializeOne(c.env.DB, updated) }, 202);
   })
