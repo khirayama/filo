@@ -69,7 +69,15 @@ export const opmlRoutes = new Hono<AppContext>()
       .first<OpmlJobRow>();
     if (!inserted) throw errors.internal();
 
-    await c.env.JOBS.send({ jobType: "opml_import", opmlJobId: inserted.id, attempt: 1 });
+    try {
+      await c.env.JOBS.send({ jobType: "opml_import", opmlJobId: inserted.id, attempt: 1 });
+    } catch (error) {
+      // No worker will ever pick this job up; do not leave it pending.
+      await c.env.DB.prepare(
+        "UPDATE opml_import_jobs SET status = 'failed', source_xml = NULL, updated_at = ?, finished_at = ? WHERE id = ?",
+      ).bind(nowIso(), nowIso(), inserted.id).run();
+      throw error;
+    }
     return c.json({ data: serializeJob(inserted) }, 202);
   })
   .get("/imports/:jobId", async (c) => {
