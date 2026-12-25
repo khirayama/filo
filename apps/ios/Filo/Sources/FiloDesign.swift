@@ -63,18 +63,37 @@ enum FiloMetrics {
     static let gutter: CGFloat = 16
     static let desktopGutter: CGFloat = 24
     static let headerHeight: CGFloat = 52
-    static let desktopHeaderHeight: CGFloat = 56
+    // Sits beside the sidebar's header, on the same midline.
+    static let desktopHeaderHeight = FiloSidebarMetrics.band
     static let radiusSmall: CGFloat = 6
     static let radius: CGFloat = 8
     static let radiusLarge: CGFloat = 12
     static let controlHeight: CGFloat = 36
     static let controlHeightSmall: CGFloat = 28
     static let contentWidth: CGFloat = 720
-    static let sidebarWidth: CGFloat = 280
     // Touch-sized icon buttons (web: `pointer: coarse` → 40px).
     static let iconButton: CGFloat = 40
     // Rows nested under a disclosure start where the group label does.
     static let disclosureIndent: CGFloat = 48
+}
+
+// Five base knobs with the web's `pointer: coarse` values (`--sb-*`).
+// Everything below them is derived, so changing `row` rescales the sidebar and
+// the wide-screen header without misaligning them.
+enum FiloSidebarMetrics {
+    static let width: CGFloat = 280
+    static let pad: CGFloat = 8
+    static let icon: CGFloat = 16
+    static let gap: CGFloat = 8
+    static let row: CGFloat = 44
+    static let radius = FiloMetrics.radiusSmall
+
+    static let inset = (row - icon) / 2
+    static let text = inset + icon + gap
+    static let band = row + 2 * pad
+    static let nudge = icon / 16
+    static let section = row / 2
+    static let label = row - pad
 }
 
 // Web font sizes in px, scaled with Dynamic Type from the same baseline.
@@ -784,18 +803,5 @@ struct FiloLogo: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
-    }
-}
-
-struct FiloBrand: View {
-    var size: CGFloat = 26
-
-    var body: some View {
-        HStack(spacing: 8) {
-            FiloLogo(size: size)
-            Text(verbatim: "Filo")
-                .filoFont(17, .bold)
-                .foregroundStyle(FiloPalette.text)
-        }
     }
 }

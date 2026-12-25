@@ -114,6 +114,8 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 
 // MARK: - Sidebar navigation (desktop sidebar and mobile drawer)
 
+private typealias Metrics = FiloSidebarMetrics
+
 struct SidebarNav: View {
     @ObservedObject var model: ArticlesViewModel
     // nil while an articles view is showing; the pushed route otherwise.
@@ -122,79 +124,101 @@ struct SidebarNav: View {
     let onRoute: (AppRoute) -> Void
     var onClose: (() -> Void)?
     // The drawer is rebuilt each time it opens; what is expanded outlives it.
-    @AppStorage("filo:sidebar-expanded") private var expandedStorage = ""
+    // Kept in view state because writes to @AppStorage do not animate.
+    @State private var expanded = Self.loadExpanded()
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let untaggedKey = -1
 
-    private var expanded: Set<Int> {
-        Set(expandedStorage.split(separator: ",").compactMap { Int($0) })
+    private static let expandedKey = "filo:sidebar-expanded"
+
+    private static func loadExpanded() -> Set<Int> {
+        let stored = UserDefaults.standard.string(forKey: expandedKey) ?? ""
+        return Set(stored.split(separator: ",").compactMap { Int($0) })
     }
 
     private func toggleExpanded(_ key: Int) {
         var next = expanded
         if next.contains(key) { next.remove(key) } else { next.insert(key) }
-        expandedStorage = next.map(String.init).joined(separator: ",")
+        // Folds by height, a little faster on the way out.
+        let duration = next.contains(key) ? 0.2 : 0.15
+        withAnimation(reduceMotion ? nil : .timingCurve(0.32, 0.72, 0, 1, duration: duration)) {
+            expanded = next
+        }
+        UserDefaults.standard.set(next.map(String.init).joined(separator: ","), forKey: Self.expandedKey)
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 1) {
-                header
-                    .padding(.bottom, 12)
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.section) {
+                    VStack(spacing: 0) {
+                        viewRow("全ての記事", icon: .inbox, count: model.unreadCounts.allArticles, isActive: isViewActive(tagId: nil, readingList: false, bookmarked: false)) {
+                            model.selectView()
+                        }
+                        viewRow("リーディングリスト", icon: .playlist, count: model.unreadCounts.readingList, isActive: isViewActive(tagId: nil, readingList: true, bookmarked: false)) {
+                            model.selectView(readingList: true)
+                        }
+                        viewRow("ブックマーク", icon: .bookmark, isActive: isViewActive(tagId: nil, readingList: false, bookmarked: true)) {
+                            model.selectView(bookmarked: true)
+                        }
+                    }
 
-                viewRow("全ての記事", icon: .inbox, count: model.unreadCounts.allArticles, isActive: isViewActive(tagId: nil, readingList: false, bookmarked: false)) {
-                    model.selectView()
-                }
-                viewRow("リーディングリスト", icon: .playlist, count: model.unreadCounts.readingList, isActive: isViewActive(tagId: nil, readingList: true, bookmarked: false)) {
-                    model.selectView(readingList: true)
-                }
-                viewRow("ブックマーク", icon: .bookmark, isActive: isViewActive(tagId: nil, readingList: false, bookmarked: true)) {
-                    model.selectView(bookmarked: true)
-                }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(localized: "フィード")
+                            .filoFont(12, .semibold)
+                            .foregroundStyle(FiloPalette.muted)
+                            .padding(.leading, Metrics.inset + Metrics.nudge)
+                            .padding(.trailing, Metrics.inset)
+                            .frame(minHeight: Metrics.label)
+                            .accessibilityAddTraits(.isHeader)
 
-                Text(localized: "フィード")
-                    .filoFont(12, .semibold)
-                    .foregroundStyle(FiloPalette.muted)
-                    .padding(.horizontal, 8)
-                    .padding(.top, 20)
-                    .padding(.bottom, 6)
-                    .accessibilityAddTraits(.isHeader)
+                        ForEach(model.tags) { tag in
+                            group(key: tag.id, tag: tag, label: tag.name, items: model.subscriptions.filter { $0.tagIds.contains(tag.id) })
+                        }
+                        let untagged = model.subscriptions.filter { $0.tagIds.isEmpty }
+                        if !untagged.isEmpty {
+                            group(key: Self.untaggedKey, tag: nil, label: "タグなし", items: untagged)
+                        }
+                    }
 
-                ForEach(model.tags) { tag in
-                    group(key: tag.id, tag: tag, label: tag.name, items: model.subscriptions.filter { $0.tagIds.contains(tag.id) })
+                    VStack(spacing: 0) {
+                        routeRow("購読管理", icon: .rss, route: .subscriptions)
+                        routeRow("タグ管理", icon: .tag, route: .tags)
+                        routeRow("処理ステータス", icon: .activity, route: .status)
+                        routeRow("設定", icon: .gear, route: .settings)
+                    }
+                    .padding(.top, Metrics.section)
+                    .overlay(alignment: .top) { FiloDivider() }
                 }
-                let untagged = model.subscriptions.filter { $0.tagIds.isEmpty }
-                if !untagged.isEmpty {
-                    group(key: Self.untaggedKey, tag: nil, label: "タグなし", items: untagged)
-                }
-
-                VStack(spacing: 1) {
-                    routeRow("購読管理", icon: .rss, route: .subscriptions)
-                    routeRow("タグ管理", icon: .tag, route: .tags)
-                    routeRow("処理ステータス", icon: .activity, route: .status)
-                    routeRow("設定", icon: .gear, route: .settings)
-                }
-                .padding(.top, 12)
-                .overlay(alignment: .top) { FiloDivider() }
-                .padding(.top, 16)
+                .padding(.horizontal, Metrics.pad)
+                .padding(.top, max(0, Metrics.section - Metrics.pad))
+                .padding(.bottom, Metrics.pad)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, onClose == nil ? 12 : 8)
-            .padding(.bottom, 24)
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
         .foregroundStyle(FiloPalette.text)
     }
 
     private var header: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             Button(action: { model.selectView(); onSelectView() }) {
-                FiloBrand(size: 26)
-                    .padding(.horizontal, 6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                HStack(spacing: Metrics.gap) {
+                    // The logo has wide margins around the mark: at this size
+                    // the mark itself, not the image, fills the icon column.
+                    FiloLogo(size: Metrics.icon * 1.7)
+                        .frame(width: Metrics.icon, height: Metrics.icon)
+                    Text(verbatim: "Filo")
+                        .filoFont(17, .bold)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, Metrics.inset)
+                .frame(maxWidth: .infinity, minHeight: Metrics.row, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(NavRowStyle(isActive: false))
             .accessibilityLabel(Text(localized: "全ての記事"))
             Menu {
                 Button { onRoute(.addFeed) } label: {
@@ -204,15 +228,18 @@ struct SidebarNav: View {
                     Label { Text("記事を追加") } icon: { Image(filoIcon: .playlist) }
                 }
             } label: {
-                FiloIconLabel(.plus)
+                NavIconLabel(icon: .plus)
             }
             .tint(FiloPalette.text)
             .accessibilityLabel(Text(localized: "追加"))
             if let onClose {
-                FiloIconButton(.close, label: "閉じる", action: onClose)
+                Button(action: onClose) { NavIconLabel(icon: .close) }
+                    .buttonStyle(NavRowStyle(isActive: false))
+                    .accessibilityLabel(Text(localized: "閉じる"))
             }
         }
-        .frame(minHeight: 40)
+        .padding(Metrics.pad)
+        .frame(height: Metrics.band)
     }
 
     private func isViewActive(tagId: Int?, readingList: Bool, bookmarked: Bool) -> Bool {
@@ -253,35 +280,37 @@ struct SidebarNav: View {
                     model.selectView(tagId: tag.id)
                     onSelectView()
                 } label: {
-                    NavRowLabel(title: label, count: unread, isActive: isActive, leading: NavRowLabel.childIndent)
+                    NavRowLabel(title: label, count: unread, isActive: isActive)
                 }
                 .buttonStyle(NavRowStyle(isActive: isActive))
             } else {
                 // The untagged group has no list of its own: the whole row expands.
                 Button {
-                    withAnimation(.easeOut(duration: 0.15)) { toggleExpanded(key) }
+                    toggleExpanded(key)
                 } label: {
-                    NavRowLabel(title: label, count: unread, isActive: false, leading: NavRowLabel.childIndent, muted: true)
+                    NavRowLabel(title: label, count: unread, isActive: false, muted: true)
                 }
                 .buttonStyle(NavRowStyle(isActive: false))
             }
             Button {
-                withAnimation(.easeOut(duration: 0.15)) { toggleExpanded(key) }
+                toggleExpanded(key)
             } label: {
-                FiloIcon(isExpanded ? .chevronDown : .chevronRight, size: 14)
-                    .foregroundStyle(FiloPalette.muted)
-                    .frame(width: 28, height: NavRowLabel.height)
-                    .contentShape(Rectangle())
+                NavIconLabel(icon: .chevronRight, rotation: isExpanded ? 90 : 0)
+                    .animation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: isExpanded)
             }
-            .buttonStyle(.plain)
-            .padding(.leading, 4)
+            .buttonStyle(NavRowStyle(isActive: false))
             .accessibilityLabel("\(label): \(L10n.string(isExpanded ? "折りたたむ" : "展開"))")
         }
-        if isExpanded {
-            ForEach(items) { subscription in
-                subscriptionRow(subscription)
+        // Clipped, so the rows are uncovered as the group grows.
+        VStack(spacing: 0) {
+            if isExpanded {
+                ForEach(items) { subscription in
+                    subscriptionRow(subscription)
+                }
             }
         }
+        .frame(maxWidth: .infinity)
+        .clipped()
     }
 
     private func subscriptionRow(_ subscription: Subscription) -> some View {
@@ -289,7 +318,7 @@ struct SidebarNav: View {
         let unhealthy = subscription.initialFetchStatus == "failed" || subscription.feedHealthStatus == "paused"
         let stale = subscription.feedHealthStatus == "stale"
         return Button { onRoute(.subscriptionDetail(subscription.id)) } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: Metrics.gap) {
                 Text(subscription.displayTitle)
                     .filoFont(15, isActive ? .semibold : .regular)
                     .foregroundStyle(stale ? FiloPalette.muted : FiloPalette.text)
@@ -303,9 +332,9 @@ struct SidebarNav: View {
                     NavCount(count: subscription.unreadCount, isActive: isActive)
                 }
             }
-            .padding(.leading, NavRowLabel.childIndent)
-            .padding(.trailing, 8)
-            .frame(minHeight: NavRowLabel.height)
+            .padding(.leading, Metrics.text)
+            .padding(.trailing, Metrics.inset)
+            .frame(minHeight: Metrics.row)
             .contentShape(Rectangle())
         }
         .buttonStyle(NavRowStyle(isActive: isActive))
@@ -313,22 +342,17 @@ struct SidebarNav: View {
 }
 
 private struct NavRowLabel: View {
-    static let height: CGFloat = 36
-    // Label start for tag rows and their children (web: padding-left 38px).
-    static let childIndent: CGFloat = 38
-
+    // Without an icon the label still starts where the other labels do.
     var icon: FiloIconName?
     let title: String
     var count: Int?
     let isActive: Bool
-    var leading: CGFloat = 8
     var muted = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Metrics.gap) {
             if let icon {
-                FiloIcon(icon, size: 16, color: isActive ? FiloPalette.accent : FiloPalette.muted)
-                    .frame(width: 20, height: 20)
+                FiloIcon(icon, size: Metrics.icon, color: isActive ? FiloPalette.accent : FiloPalette.muted, stroke: NavIconLabel.stroke)
             }
             Text(localized: title)
                 .filoFont(15, isActive ? .semibold : .regular)
@@ -339,22 +363,44 @@ private struct NavRowLabel: View {
                 NavCount(count: count, isActive: isActive)
             }
         }
-        .padding(.leading, leading)
-        .padding(.trailing, 8)
-        .frame(minHeight: Self.height)
+        .padding(.leading, icon == nil ? Metrics.text : Metrics.inset)
+        .padding(.trailing, Metrics.inset)
+        .frame(minHeight: Metrics.row)
         .contentShape(Rectangle())
     }
 }
 
+// The header's buttons and the tag rows' disclosure: a square as tall as a row,
+// so its glyph lands on the icon column (left) or on its mirror (right).
+private struct NavIconLabel: View {
+    // 2.25 units of the 24-unit icon grid are 1.5pt at 16pt.
+    static let stroke: CGFloat = 2.25
+
+    let icon: FiloIconName
+    var rotation: Double = 0
+
+    var body: some View {
+        FiloIcon(icon, size: Metrics.icon, color: FiloPalette.muted, stroke: Self.stroke)
+            .rotationEffect(.degrees(rotation))
+            .frame(width: Metrics.row, height: Metrics.row)
+            .contentShape(Rectangle())
+    }
+}
+
+// Centered under the header's trailing button; a longer number grows to the
+// left, where the label gives way.
 private struct NavCount: View {
     let count: Int
     let isActive: Bool
 
     var body: some View {
-        Text("\(count)")
+        Text(verbatim: "\(count)")
             .filoFont(12)
             .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
             .foregroundStyle(isActive ? FiloPalette.text : FiloPalette.muted)
+            .frame(minWidth: Metrics.icon)
     }
 }
 
@@ -364,7 +410,7 @@ private struct NavRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(
-                RoundedRectangle(cornerRadius: FiloMetrics.radiusSmall)
+                RoundedRectangle(cornerRadius: Metrics.radius)
                     .fill(isActive ? FiloPalette.accentSoft : (configuration.isPressed ? FiloPalette.pressed : .clear))
             )
             .accessibilityAddTraits(isActive ? .isSelected : [])

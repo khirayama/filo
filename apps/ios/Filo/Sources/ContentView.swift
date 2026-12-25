@@ -102,7 +102,7 @@ struct AppNavigationView: View {
                 if isDesktop {
                     HStack(spacing: 0) {
                         sidebar(onClose: nil)
-                            .frame(width: FiloMetrics.sidebarWidth)
+                            .frame(width: FiloSidebarMetrics.width)
                             .background(FiloPalette.sidebar)
                             .overlay(alignment: .trailing) {
                                 Rectangle().fill(FiloPalette.mutedBorder).frame(width: 1)
