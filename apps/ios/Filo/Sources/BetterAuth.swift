@@ -169,13 +169,18 @@ struct BetterAuthView: View {
                                 TextField(L10n.string("メールアドレス"), text: $email)
                                     .textInputAutocapitalization(.never)
                                     .keyboardType(.emailAddress)
-                                    .textContentType(.emailAddress)
+                                    .textContentType(.username)
+                                    .autocorrectionDisabled()
+                                    .submitLabel(.next)
                                     .focused($focusedField, equals: .email)
+                                    .onSubmit { focusedField = .password }
                             }
                             AuthInputField(label: L10n.string("パスワード"), icon: "lock") {
                                 SecureField(L10n.string("パスワード"), text: $password)
                                     .textContentType(signUp ? .newPassword : .password)
+                                    .submitLabel(.go)
                                     .focused($focusedField, equals: .password)
+                                    .onSubmit(submit)
                             }
                             if signUp {
                                 Text(L10n.string("8文字以上のパスワード"))
