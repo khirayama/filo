@@ -69,8 +69,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -826,7 +828,7 @@ fun FiloErrorBox(message: String, modifier: Modifier = Modifier, onRetry: (() ->
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(message, fontSize = 14.sp, lineHeight = 21.sp, color = colors.danger, modifier = Modifier.weight(1f))
+        Text(message, fontSize = 14.sp, lineHeight = 21.sp, color = colors.danger, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
         if (onRetry != null) FiloButton(tr("再試行"), onRetry, small = true)
     }
 }
@@ -852,7 +854,8 @@ fun BoxScope.FiloToast(message: String?, onDismiss: () -> Unit, durationMillis: 
             .widthIn(max = 480.dp)
             .shadow(8.dp, shape)
             .background(colors.text, shape)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 
