@@ -328,6 +328,13 @@ enum DateFormatting {
     }
 }
 
+// Add the next page. Reading an article moves it behind the cursor of an
+// unread-first list, so a later page can return a row that is already shown.
+func appendingArticlePage(_ page: [ArticleListItem], to current: [ArticleListItem]) -> [ArticleListItem] {
+    let ids = Set(current.map(\.id))
+    return current + page.filter { !ids.contains($0.id) }
+}
+
 // Roll back only the failed bulk read change, preserving other row edits.
 func restoringArticleReadStates(_ current: [ArticleListItem], from previous: [ArticleListItem], restoreHidden: Bool = true) -> [ArticleListItem] {
     let states = Dictionary(uniqueKeysWithValues: previous.map { ($0.id, $0.userState.isRead) })

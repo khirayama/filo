@@ -121,7 +121,7 @@ final class SubscriptionDetailViewModel: ObservableObject {
         do {
             let result = try await APIClient.shared.listArticles(filters: filters, cursor: cursor)
             guard articleGeneration == currentGeneration else { return }
-            articles.append(contentsOf: result.articles)
+            articles = appendingArticlePage(result.articles, to: articles)
             nextCursor = result.nextCursor
         } catch {
             if articleGeneration == currentGeneration {

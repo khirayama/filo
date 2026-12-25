@@ -19,6 +19,12 @@ struct FiloTests {
         )
     }
 
+    @Test func nextPageSkipsRowsThatAreAlreadyShown() {
+        let shown = [article(3, read: true), article(2)]
+        #expect(appendingArticlePage([article(1), article(3, read: true)], to: shown) == [article(3, read: true), article(2), article(1)])
+        #expect(appendingArticlePage([article(3, read: true)], to: shown) == shown)
+    }
+
     @Test func failedBulkReadRestoresHiddenRowsWithoutAnotherRequest() {
         let previous = [article(1), article(2), article(3)]
         #expect(restoringArticleReadStates([], from: previous) == previous)
