@@ -48,23 +48,6 @@ curl -i -X OPTIONS 'http://localhost:8787/api/v1/status' \
 
 Restart `wrangler dev` after changing CORS behavior so the local worker reloads with the new policy.
 
-## Better Auth cutover
-
-This release uses a destructive clean cutover. Existing Clerk identities and
-their application rows are intentionally not migrated or preserved. Migration
-`0009_destructive_auth_cutover.sql` clears the old identities and user-owned
-rows, removes the temporary bridge, and leaves shared feeds/articles in place.
-Apply the schema and start the API:
-
-```bash
-npm run db:migrate:remote
-npm run deploy:production
-```
-
-All users must register again with Better Auth. Do not run legacy Clerk
-backfill scripts or expect old sessions, credentials, subscriptions, tags, or
-settings to remain available.
-
 ## Translation
 
 The server neither generates nor stores translations. Clients translate listing
