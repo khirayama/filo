@@ -121,6 +121,7 @@ fun SubscriptionsScreen(
     }
 
     fun moveTag(tagId: Int, direction: Int) {
+        if (isReordering) return
         val index = tags.indexOfFirst { it.id == tagId }
         val target = index + direction
         if (index < 0 || target !in tags.indices) return
@@ -128,6 +129,7 @@ fun SubscriptionsScreen(
         val item = next.removeAt(index)
         next.add(target, item)
         tags = next
+        isReordering = true
         scope.launch {
             try {
                 ApiClient.reorderTags(next.map { it.id })
@@ -135,6 +137,7 @@ fun SubscriptionsScreen(
                 errorMessage = ErrorMessages.forErrorText(e)
                 reload()
             }
+            isReordering = false
         }
     }
 
@@ -215,8 +218,8 @@ fun SubscriptionsScreen(
                                 }
                                 if (tag != null) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        FiloIconButton(FiloIconName.ChevronUp, tr("タグを上へ"), { moveTag(tag.id, -1) }, size = 16.dp, enabled = tags.firstOrNull()?.id != tag.id)
-                                        FiloIconButton(FiloIconName.ChevronDown, tr("タグを下へ"), { moveTag(tag.id, 1) }, size = 16.dp, enabled = tags.lastOrNull()?.id != tag.id)
+                                        FiloIconButton(FiloIconName.ChevronUp, tr("タグを上へ"), { moveTag(tag.id, -1) }, size = 16.dp, enabled = !isReordering && tags.firstOrNull()?.id != tag.id)
+                                        FiloIconButton(FiloIconName.ChevronDown, tr("タグを下へ"), { moveTag(tag.id, 1) }, size = 16.dp, enabled = !isReordering && tags.lastOrNull()?.id != tag.id)
                                         FiloIconButton(FiloIconName.Pencil, tr("名前変更"), {
                                             renameText = tag.name
                                             renamingTag = tag
@@ -562,6 +565,7 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
     var errorMessage by remember { mutableStateOf<AppText?>(null) }
     var newName by remember { mutableStateOf("") }
     var isCreating by remember { mutableStateOf(false) }
+    var isReordering by remember { mutableStateOf(false) }
     var deletingTag by remember { mutableStateOf<Tag?>(null) }
     var editingTagId by remember { mutableStateOf<Int?>(null) }
     var editName by remember { mutableStateOf("") }
@@ -596,6 +600,7 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
     }
 
     fun move(tagId: Int, direction: Int) {
+        if (isReordering) return
         val index = tags.indexOfFirst { it.id == tagId }
         val target = index + direction
         if (index < 0 || target < 0 || target >= tags.size) return
@@ -603,6 +608,7 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
         val item = next.removeAt(index)
         next.add(target, item)
         tags = next
+        isReordering = true
         scope.launch {
             try {
                 ApiClient.reorderTags(next.map { it.id })
@@ -610,6 +616,7 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
                 errorMessage = ErrorMessages.forErrorText(e)
                 reload()
             }
+            isReordering = false
         }
     }
 
@@ -697,8 +704,8 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
                                 Text(trf("%d件の購読", tag.subscriptionCount), fontSize = 12.sp, color = Filo.colors.muted)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                FiloIconButton(FiloIconName.ChevronUp, tr("上へ"), { move(tag.id, -1) }, size = 16.dp, enabled = tags.firstOrNull()?.id != tag.id)
-                                FiloIconButton(FiloIconName.ChevronDown, tr("下へ"), { move(tag.id, 1) }, size = 16.dp, enabled = tags.lastOrNull()?.id != tag.id)
+                                FiloIconButton(FiloIconName.ChevronUp, tr("上へ"), { move(tag.id, -1) }, size = 16.dp, enabled = !isReordering && tags.firstOrNull()?.id != tag.id)
+                                FiloIconButton(FiloIconName.ChevronDown, tr("下へ"), { move(tag.id, 1) }, size = 16.dp, enabled = !isReordering && tags.lastOrNull()?.id != tag.id)
                                 FiloIconButton(FiloIconName.Pencil, tr("編集"), {
                                     editingTagId = tag.id
                                     editName = tag.name
