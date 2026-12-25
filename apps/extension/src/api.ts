@@ -1,6 +1,7 @@
 import { API_BASE_URL } from "./config";
 import { clearToken, getToken } from "./auth";
 import type { SupportedLanguage } from "../../web/src/lib/messages";
+import type { Theme } from "../../web/src/lib/theme";
 import type { ReaderItem } from "./reader";
 import { safeHttpUrl } from "./url";
 
@@ -58,9 +59,14 @@ function toReaderItem(article: ReadingArticle): ReaderItem | null {
   };
 }
 
+export interface AccountSettings {
+  language: SupportedLanguage;
+  theme: Theme;
+}
+
 export const api = {
-  async getSettings(): Promise<{ language: SupportedLanguage }> {
-    return (await request<{ data: { language: SupportedLanguage } }>("GET", "/api/v1/settings")).data;
+  async getSettings(): Promise<AccountSettings> {
+    return (await request<{ data: AccountSettings }>("GET", "/api/v1/settings")).data;
   },
   // The reading list in its canonical order (the same query the apps use).
   async listReadingList(): Promise<ReaderItem[]> {

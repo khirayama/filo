@@ -25,8 +25,23 @@
       --fl-font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", system-ui, sans-serif;
       color-scheme: light;
     }
+    :root[data-theme="dark"] {
+      --fl-bg: #16181c;
+      --fl-surface: #1f2227;
+      --fl-text: #e6e6e8;
+      --fl-border: #41454d;
+      --fl-muted-border: #2c2f35;
+      --fl-muted: #9aa0a8;
+      --fl-danger: #ef7b74;
+      --fl-danger-bg: #3a1f1e;
+      --fl-accent: #6a9bff;
+      --fl-primary: #3569d6;
+      --fl-on-primary: #ffffff;
+      --fl-hover: rgba(255, 255, 255, 0.05);
+      color-scheme: dark;
+    }
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-theme="light"]) {
         --fl-bg: #16181c;
         --fl-surface: #1f2227;
         --fl-text: #e6e6e8;

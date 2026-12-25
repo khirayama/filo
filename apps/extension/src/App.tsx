@@ -7,6 +7,7 @@ import { Icon } from "./icons";
 import { speech, type Voice } from "./speech";
 import { isShortcutIgnoredFor } from "../../web/src/lib/articleShortcuts";
 import { LANGUAGE_NAMES, normalizeLanguage, SUPPORTED_LANGUAGES, translate, type SupportedLanguage } from "../../web/src/lib/messages";
+import { applyTheme } from "../../web/src/lib/theme";
 import {
   baseLanguage,
   sessionPageItem,
@@ -166,6 +167,7 @@ export function App() {
     void loadReadingList();
     void api.getSettings().then((account) => {
       setLanguage(account.language);
+      applyTheme(account.theme);
       // The account's display language is the default reading language until
       // the user picks one in the popup.
       void chrome.storage.local.get(READER_SETTINGS_KEY).then((stored) => {
