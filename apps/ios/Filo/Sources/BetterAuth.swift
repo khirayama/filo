@@ -109,6 +109,33 @@ struct BetterAuthView: View {
     @State private var error: String?
     @FocusState private var focusedField: AuthFocusField?
 
+    private func submit() {
+        guard !auth.isSubmitting else { return }
+        error = nil
+        auth.statusMessage = nil
+        auth.errorMessage = nil
+        // The same check, in the same words, as Android.
+        guard !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, password.count >= 8 else {
+            error = L10n.string("メールアドレスと8文字以上のパスワードが必要です")
+            return
+        }
+        Task {
+            do {
+                try await auth.authenticate(email: email, password: password, signUp: signUp)
+            } catch {
+                self.error = authErrorMessage(error, fallback: "認証に失敗しました")
+            }
+        }
+    }
+
+    // A request that never got an answer says nothing about the credentials.
+    private func authErrorMessage(_ error: Error, fallback: String) -> String {
+        guard let code = (error as? URLError)?.code, code != .userAuthenticationRequired, code != .badServerResponse else {
+            return L10n.string(fallback)
+        }
+        return ErrorMessages.message(for: "network_error")
+    }
+
     var body: some View {
         ZStack {
             AuthBackdrop()
@@ -168,18 +195,7 @@ struct BetterAuthView: View {
                             AuthMessage(message: message, tint: FiloPalette.danger, fill: FiloPalette.dangerBackground)
                         }
 
-                        Button {
-                            Task {
-                                error = nil
-                                auth.statusMessage = nil
-                                auth.errorMessage = nil
-                                do {
-                                    try await auth.authenticate(email: email, password: password, signUp: signUp)
-                                } catch {
-                                    self.error = L10n.string("認証に失敗しました")
-                                }
-                            }
-                        } label: {
+                        Button(action: submit) {
                             HStack {
                                 Text(L10n.string(signUp ? "アカウント作成" : "サインイン"))
                                 Spacer()
@@ -215,7 +231,7 @@ struct BetterAuthView: View {
                                         self.error = nil
                                         auth.statusMessage = L10n.string("パスワードリセットメールを送信しました")
                                     } catch {
-                                        self.error = L10n.string("メールを送信できませんでした")
+                                        self.error = authErrorMessage(error, fallback: "メールを送信できませんでした")
                                     }
                                 }
                             }

@@ -217,6 +217,7 @@
 "設定へ戻る" = "Back to settings";
 "認証が設定されていません" = "Authentication is not configured";
 "認証に失敗しました" = "Authentication failed";
+"メールアドレスと8文字以上のパスワードが必要です" = "An email address and a password of at least 8 characters are required";
 "読み上げ中" = "Reading aloud";
 "読み込み中…" = "Loading…";
 "購読" = "Subscriptions";
