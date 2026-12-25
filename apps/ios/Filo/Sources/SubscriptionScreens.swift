@@ -53,16 +53,18 @@ final class SubscriptionsViewModel: ObservableObject {
     }
 
     func moveTag(_ tagId: Int, direction: Int) async {
-        guard let index = tags.firstIndex(where: { $0.id == tagId }) else { return }
+        guard !isBusy, let index = tags.firstIndex(where: { $0.id == tagId }) else { return }
         let target = index + direction
         guard tags.indices.contains(target) else { return }
         tags.swapAt(index, target)
+        isBusy = true
         do {
             try await APIClient.shared.reorderTags(tags.map(\.id))
         } catch {
             errorMessage = ErrorMessages.message(for: error)
             await load()
         }
+        isBusy = false
     }
 
     func setTags(_ subscriptionId: Int, tagIds: [Int]) async {
@@ -186,9 +188,9 @@ struct SubscriptionsScreen: View {
                 if let tag {
                     HStack(spacing: 2) {
                         FiloIconButton(.chevronUp, label: "タグを上へ", size: 16) { Task { await model.moveTag(tag.id, direction: -1) } }
-                            .disabled(model.tags.first?.id == tag.id)
+                            .disabled(model.isBusy || model.tags.first?.id == tag.id)
                         FiloIconButton(.chevronDown, label: "タグを下へ", size: 16) { Task { await model.moveTag(tag.id, direction: 1) } }
-                            .disabled(model.tags.last?.id == tag.id)
+                            .disabled(model.isBusy || model.tags.last?.id == tag.id)
                         FiloIconButton(.pencil, label: "名前変更", size: 16) {
                             renameText = tag.name
                             renamingTag = tag
