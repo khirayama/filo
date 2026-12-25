@@ -19,7 +19,7 @@ export async function enqueueArticleContent(
     `INSERT INTO article_contents (article_id, status, created_at, updated_at)
      VALUES (?, 'pending', ?, ?)
      ON CONFLICT (article_id) DO UPDATE SET status = 'pending', text = NULL, html = NULL,
-       error_message = NULL, updated_at = excluded.updated_at
+       error_message = NULL, created_at = excluded.created_at, updated_at = excluded.updated_at
      WHERE article_contents.status != 'pending' AND (? = 1 OR article_contents.status != 'ready')
      RETURNING status`,
   ).bind(articleId, now, now, force ? 1 : 0).first<{ status: string }>();

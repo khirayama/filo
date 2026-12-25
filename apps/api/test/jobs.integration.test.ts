@@ -46,4 +46,17 @@ describe("background jobs", () => {
     await runCron();
     expect(sent.map((message) => "deletionJobId" in message && message.deletionJobId)).toEqual([1, 2, 3]);
   });
+
+  it("gives up on a page extraction that stays pending for three hours", async () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
+    const [first, second] = addArticles(t, createFeed(t, "https://example.com/feed"), [{}, {}]);
+    for (const [articleId, requestedAt] of [[first, ago(181)], [second, ago(60)]] as const) {
+      t.exec("INSERT INTO article_contents (article_id, status, created_at, updated_at) VALUES (?, 'pending', ?, ?)", articleId, requestedAt, ago(30));
+    }
+    await runCron();
+    expect(t.rows("SELECT article_id, status FROM article_contents ORDER BY article_id")).toEqual([
+      { article_id: first, status: "error" }, { article_id: second, status: "pending" },
+    ]);
+    expect(sent).toEqual([{ jobType: "extract_content", articleId: second }]);
+  });
 });

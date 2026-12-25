@@ -197,8 +197,14 @@ const scheduledTasks: Record<string, (env: Env) => Promise<void>> = {
   },
 
   // Re-enqueue extraction jobs left pending if an API request stopped between
-  // reserving the row and successfully sending to Queues.
+  // reserving the row and successfully sending to Queues. A page that is still
+  // pending three hours after it was requested keeps failing: give up on it.
   async recoverContentExtractions(env) {
+    const requestedBefore = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+    await env.DB.prepare(
+      `UPDATE article_contents SET status = 'error', error_message = 'extraction did not finish', updated_at = ?
+       WHERE status = 'pending' AND created_at < ?`,
+    ).bind(nowIso(), requestedBefore).run();
     const extractionRecoveryBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const recoveredExtractions = await env.DB.prepare(
       `UPDATE article_contents
