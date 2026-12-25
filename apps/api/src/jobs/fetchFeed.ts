@@ -207,6 +207,8 @@ async function backfillArticleLanguages(
 
 interface PreparedArticle {
   dedupeKey: string;
+  // The key articles without a guid had before their URL was normalized.
+  legacyKey: string | null;
   guid: string | null;
   canonicalUrl: string | null;
   title: string;
@@ -232,7 +234,8 @@ interface ExistingArticle {
 // Mirrors the UPDATE below: a missing URL/date in the feed never clears the
 // stored value, and the source language is only filled once.
 function articleChanged(current: ExistingArticle, item: PreparedArticle): boolean {
-  return current.title !== item.title
+  return current.dedupe_key !== item.dedupeKey
+    || current.title !== item.title
     || current.author !== item.author
     || current.rss_summary !== item.summary
     || current.rss_content_html !== item.contentHtml
@@ -258,14 +261,16 @@ async function ingestArticles(
 ): Promise<number[]> {
   const byDedupeKey = new Map<string, PreparedArticle>();
   for (const item of items.slice(0, 200)) {
-    const dedupeKey = await dedupeKeyFor(item);
     const canonicalUrl = safeCanonicalUrl(item.url, baseUrl);
+    const dedupeKey = await dedupeKeyFor(item, canonicalUrl);
+    const legacyKey = !item.guid && item.url ? `url:${item.url}` : null;
     const sourceLanguage = detectArticleLanguage(
       `${item.title} ${item.summary ?? ""}`,
       feedLanguage,
     ).language;
     byDedupeKey.set(dedupeKey, {
       dedupeKey,
+      legacyKey: legacyKey === dedupeKey ? null : legacyKey,
       guid: item.guid,
       canonicalUrl,
       title: item.title,
@@ -280,8 +285,9 @@ async function ingestArticles(
   const prepared = [...byDedupeKey.values()];
   const existing = new Map<string, ExistingArticle>();
   const lookupStatements: D1PreparedStatement[] = [];
-  for (let i = 0; i < prepared.length; i += 80) {
-    const chunk = prepared.slice(i, i + 80);
+  const lookupKeys = [...new Set(prepared.flatMap((item) => item.legacyKey ? [item.dedupeKey, item.legacyKey] : [item.dedupeKey]))];
+  for (let i = 0; i < lookupKeys.length; i += 80) {
+    const chunk = lookupKeys.slice(i, i + 80);
     const placeholders = chunk.map(() => "?").join(",");
     lookupStatements.push(
       env.DB.prepare(
@@ -289,7 +295,7 @@ async function ingestArticles(
                 canonical_url, published_at, source_language
          FROM articles
          WHERE feed_id = ? AND dedupe_key IN (${placeholders})`,
-      ).bind(feedId, ...chunk.map((item) => item.dedupeKey)),
+      ).bind(feedId, ...chunk),
     );
   }
   if (lookupStatements.length > 0) {
@@ -305,16 +311,17 @@ async function ingestArticles(
   const updates: D1PreparedStatement[] = [];
   const inserts: D1PreparedStatement[] = [];
   for (const item of prepared) {
-    const current = existing.get(item.dedupeKey);
+    const current = existing.get(item.dedupeKey) ?? (item.legacyKey ? existing.get(item.legacyKey) : undefined);
     if (current !== undefined) {
       if (!articleChanged(current, item)) continue;
       updates.push(
         env.DB.prepare(
-          `UPDATE articles SET title = ?, author = ?, rss_summary = ?, rss_content_html = ?,
+          `UPDATE articles SET dedupe_key = ?, title = ?, author = ?, rss_summary = ?, rss_content_html = ?,
              canonical_url = COALESCE(?, canonical_url), published_at = COALESCE(?, published_at),
              source_language = COALESCE(source_language, ?), updated_at = ?
            WHERE id = ?`,
         ).bind(
+          item.dedupeKey,
           item.title,
           item.author,
           item.summary,

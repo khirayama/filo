@@ -57,4 +57,14 @@ describe("URLs stored by a feed fetch", () => {
       <item><title>B</title><link>javascript:alert(1)</link><guid>b</guid></item>`));
     expect(articleUrls()).toEqual(["https://example.com/blog/posts/a", null]);
   });
+
+  it("recognizes an article without a guid by its normalized URL", async () => {
+    const urls = () => t.rows("SELECT id, dedupe_key FROM articles");
+    await fetchWith(rss("", "<item><title>A</title><link>http://example.com/a/?utm_source=rss</link></item>"));
+    expect(urls()).toEqual([{ id: 1, dedupe_key: "url:https://example.com/a" }]);
+    // Rows from before the normalization keep their id instead of coming back as new.
+    t.exec("UPDATE articles SET dedupe_key = 'url:https://example.com/a/'");
+    await fetchWith(rss("", "<item><title>A</title><link>https://example.com/a/</link></item>"));
+    expect(urls()).toEqual([{ id: 1, dedupe_key: "url:https://example.com/a" }]);
+  });
 });

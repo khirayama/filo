@@ -74,9 +74,11 @@ describe("feed parsing", () => {
 
   it("builds dedupe keys with guid > url > hash priority", async () => {
     const base = { title: "T", author: null, summary: null, contentHtml: null, publishedAt: null };
-    expect(await dedupeKeyFor({ ...base, guid: "g", url: "u" })).toBe("guid:g");
-    expect(await dedupeKeyFor({ ...base, guid: null, url: "https://x/1" })).toBe("url:https://x/1");
-    const hashed = await dedupeKeyFor({ ...base, guid: null, url: null });
+    expect(await dedupeKeyFor({ ...base, guid: "g", url: "u" }, "https://x/1")).toBe("guid:g");
+    expect(await dedupeKeyFor({ ...base, guid: null, url: "http://X/1/?utm_source=a" }, "https://x/1")).toBe("url:https://x/1");
+    // Entries of one changelog page differ only by their anchor.
+    expect(await dedupeKeyFor({ ...base, guid: null, url: "https://x/1#v2" }, "https://x/1")).toBe("url:https://x/1#v2");
+    const hashed = await dedupeKeyFor({ ...base, guid: null, url: null }, null);
     expect(hashed).toMatch(/^hash:[0-9a-f]{64}$/);
   });
 

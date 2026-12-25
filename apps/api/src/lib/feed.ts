@@ -167,10 +167,12 @@ export function parseFeed(xml: string): ParsedFeed | null {
   return null;
 }
 
-// guid > normalized canonical url > stable hash of title+published+author
-export async function dedupeKeyFor(item: ParsedFeedItem): Promise<string> {
+// guid > normalized canonical url > stable hash of title+published+author.
+// The fragment is part of the key: a changelog links each entry to an anchor
+// on one page, and those entries are separate articles.
+export async function dedupeKeyFor(item: ParsedFeedItem, canonicalUrl: string | null): Promise<string> {
   if (item.guid) return `guid:${item.guid}`;
-  if (item.url) return `url:${item.url}`;
+  if (canonicalUrl) return `url:${canonicalUrl}${item.url?.match(/#.+$/)?.[0] ?? ""}`;
   return `hash:${await sha256Hex(`${item.title}|${item.publishedAt ?? ""}|${item.author ?? ""}`)}`;
 }
 
