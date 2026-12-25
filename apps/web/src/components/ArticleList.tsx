@@ -23,6 +23,7 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const filtersKey = JSON.stringify(filters);
   const generation = useRef(0);
   const pendingArticles = useRef(new Set<number>());
@@ -38,6 +39,7 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
     setLoading(true);
     setLoadingMore(false);
     setError(null);
+    setLoadMoreError(null);
     try {
       const parsed = JSON.parse(filtersKey) as ArticleListFilters;
       const result = await api.listArticles(parsed);
@@ -103,7 +105,7 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
     if (!nextCursor || loadingMore) return;
     const gen = generation.current;
     setLoadingMore(true);
-    setError(null);
+    setLoadMoreError(null);
     try {
       const parsed = JSON.parse(filtersKey) as ArticleListFilters;
       const result = await api.listArticles({ ...parsed, cursor: nextCursor });
@@ -112,7 +114,7 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
       setNextCursor(result.nextCursor);
     } catch (e) {
       if (generation.current !== gen) return;
-      setError(errorMessage(e, language));
+      setLoadMoreError(errorMessage(e, language));
     } finally {
       if (generation.current === gen) setLoadingMore(false);
     }
@@ -215,7 +217,7 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
     };
   }, [api, articles, filtersKey]);
 
-  return { articles, nextCursor, loading, loadingMore, error, hasNewArticles, markAllUpToId, reload: load, loadMore, updateState, markOpened, markAllReadLocally };
+  return { articles, nextCursor, loading, loadingMore, error, loadMoreError, hasNewArticles, markAllUpToId, reload: load, loadMore, updateState, markOpened, markAllReadLocally };
 }
 
 export function ArticleRows({
@@ -223,6 +225,7 @@ export function ArticleRows({
   loading,
   loadingMore,
   error,
+  loadMoreError,
   nextCursor,
   onRetry,
   onLoadMore,
@@ -236,6 +239,7 @@ export function ArticleRows({
   loading: boolean;
   loadingMore: boolean;
   error: string | null;
+  loadMoreError: string | null;
   nextCursor: string | null;
   onRetry: () => void;
   onLoadMore: () => void;
@@ -274,10 +278,11 @@ export function ArticleRows({
     );
   }, [articles, translationEnabled, requestTranslations]);
 
-  // Feedly-style infinite scroll: load the next page as the end of the list nears.
+  // Feedly-style infinite scroll: load the next page as the end of the list
+  // nears. After a failure the reader decides when to try again.
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el || !nextCursor || error) return;
+    if (!el || !nextCursor || loadMoreError) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) onLoadMore();
@@ -286,7 +291,7 @@ export function ArticleRows({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [nextCursor, onLoadMore, error]);
+  }, [nextCursor, onLoadMore, loadMoreError]);
 
   if (loading && articles.length === 0) return <Spinner />;
   if (articles.length === 0 && !error) return <>{emptyContent}</>;
@@ -300,7 +305,8 @@ export function ArticleRows({
       </ul>
       <div ref={sentinelRef} aria-hidden="true" />
       {loadingMore ? <Spinner /> : null}
-      {nextCursor && !loadingMore && !error ? <div className="fl-article-more"><button type="button" className="fl-btn fl-btn--secondary" onClick={onLoadMore}>{t("もっと読み込む")}</button></div> : null}
+      {loadMoreError ? <div style={{ padding: "16px var(--fl-page-gutter)" }}><ErrorBox message={loadMoreError} onRetry={onLoadMore} /></div> : null}
+      {nextCursor && !loadingMore && !loadMoreError ? <div className="fl-article-more"><button type="button" className="fl-btn fl-btn--secondary" onClick={onLoadMore}>{t("もっと読み込む")}</button></div> : null}
     </>
   );
 }

@@ -365,6 +365,7 @@ export function SubscriptionDetailPage() {
               loading={list.loading}
               loadingMore={list.loadingMore}
               error={list.error}
+              loadMoreError={list.loadMoreError}
               nextCursor={list.nextCursor}
               onRetry={() => void list.reload()}
               onLoadMore={() => void list.loadMore()}
