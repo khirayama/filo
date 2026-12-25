@@ -26,6 +26,7 @@ export function TagsPage() {
   const [error, setError] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [creating, setCreating] = useState(false);
+  const [moving, setMoving] = useState(false);
   const loading = appData.loading;
   const load = appData.refresh;
 
@@ -99,12 +100,15 @@ export function TagsPage() {
     const next = moveItem(tags, tagId, direction, (t) => t.id);
     if (!next) return;
     setTags(next);
+    setMoving(true);
     try {
       await api.reorderTags(next.map((t) => t.id));
       void load();
     } catch (e) {
       setError(errorMessage(e, language));
       await load();
+    } finally {
+      setMoving(false);
     }
   };
 
@@ -193,8 +197,8 @@ export function TagsPage() {
                         </span>
                       </div>
                       <div className="fl-reveal" style={{ alignItems: "center", display: "flex", gap: "2px" }}>
-                        <IconButton icon="chevronUp" label={t("上へ")} size={16} disabled={index === 0} onClick={() => void move(tag.id, -1)} />
-                        <IconButton icon="chevronDown" label={t("下へ")} size={16} disabled={index === tags.length - 1} onClick={() => void move(tag.id, 1)} />
+                        <IconButton icon="chevronUp" label={t("上へ")} size={16} disabled={moving || index === 0} onClick={() => void move(tag.id, -1)} />
+                        <IconButton icon="chevronDown" label={t("下へ")} size={16} disabled={moving || index === tags.length - 1} onClick={() => void move(tag.id, 1)} />
                         <IconButton icon="pencil" label={t("編集")} size={16} onClick={() => startEdit(tag)} />
                         <IconButton icon="trash" label={t("削除")} size={16} danger onClick={() => void remove(tag)} />
                       </div>

@@ -82,12 +82,15 @@ export function SubscriptionsPage() {
     const next = moveItem(tags, tagId, direction, (t) => t.id);
     if (!next) return;
     setTags(next);
+    setBusy(true);
     try {
       await api.reorderTags(next.map((t) => t.id));
       void load();
     } catch (e) {
       setError(errorMessage(e, language));
       await load();
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -188,8 +191,8 @@ export function SubscriptionsPage() {
                     </div>
                     {group.tag ? (
                       <div className="fl-reveal" style={{ display: "flex", gap: "2px" }}>
-                        <IconButton icon="chevronUp" label={t("タグを上へ")} size={16} disabled={tags[0]?.id === group.tag.id} onClick={() => void moveTag(group.tag!.id, -1)} />
-                        <IconButton icon="chevronDown" label={t("タグを下へ")} size={16} disabled={tags[tags.length - 1]?.id === group.tag.id} onClick={() => void moveTag(group.tag!.id, 1)} />
+                        <IconButton icon="chevronUp" label={t("タグを上へ")} size={16} disabled={busy || tags[0]?.id === group.tag.id} onClick={() => void moveTag(group.tag!.id, -1)} />
+                        <IconButton icon="chevronDown" label={t("タグを下へ")} size={16} disabled={busy || tags[tags.length - 1]?.id === group.tag.id} onClick={() => void moveTag(group.tag!.id, 1)} />
                         <IconButton icon="pencil" label={t("名前変更")} size={16} onClick={() => void renameTag(group.tag!)} />
                       </div>
                     ) : null}
