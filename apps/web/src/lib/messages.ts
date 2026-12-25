@@ -464,6 +464,104 @@ const USABILITY_MESSAGES: Record<SupportedLanguage, MessageCatalog> = {
   },
 };
 
+// Errors, in the wording of the iOS catalog.
+const ERROR_TRANSLATIONS: Record<SupportedLanguage, MessageCatalog> = {
+  ja: {},
+  en: {
+    "この操作を行う権限がありません。": "You do not have permission to perform this action.",
+    "操作が競合しました。最新の状態を確認してください。": "The operation conflicted. Check the latest state.",
+    "操作が混み合っています。少し待ってから再試行してください。": "Things are busy. Please wait and try again.",
+    "このフィードはすでに購読しています。": "You already subscribe to this feed.",
+    "同じ名前のタグがすでにあります。": "A tag with this name already exists.",
+    "タグが見つかりません。": "Tag not found.",
+    "記事が見つかりません。": "Article not found.",
+    "ページ情報が無効です。再読み込みしてください。": "The page information is invalid. Reload and try again.",
+    "このURLからフィードを見つけられませんでした。": "Could not find a feed at this URL.",
+    "URLに接続できませんでした。アドレスを確認してください。": "Could not connect to the URL. Check the address.",
+    "この購読は再試行できる状態ではありません。": "This subscription cannot be retried right now.",
+    "インポートジョブが見つかりません。": "Import job not found.",
+    "原文の言語を判定できませんでした。": "Could not detect the original language.",
+    "アカウント削除処理に失敗しました。再試行してください。": "Account deletion failed. Please try again.",
+    "購読が見つかりません。": "Subscription not found.",
+    "タグ名": "Tag name",
+  },
+  zh: {
+    "ネットワークに接続できません。時間をおいて再試行してください。": "无法连接网络，请稍后重试。",
+    "この操作を行う権限がありません。": "您没有执行此操作的权限。",
+    "入力内容を確認してください。": "请检查输入内容。",
+    "対象が見つかりません。": "找不到目标。",
+    "操作が競合しました。最新の状態を確認してください。": "操作发生冲突，请检查最新状态。",
+    "サーバーエラーが発生しました。時間をおいて再試行してください。": "发生服务器错误，请稍后重试。",
+    "操作が混み合っています。少し待ってから再試行してください。": "操作繁忙，请稍后重试。",
+    "このフィードはすでに購読しています。": "您已订阅此订阅源。",
+    "同じ名前のタグがすでにあります。": "已存在同名标签。",
+    "タグが見つかりません。": "找不到标签。",
+    "記事が見つかりません。": "找不到文章。",
+    "ページ情報が無効です。再読み込みしてください。": "页面信息无效，请重新加载。",
+    "このURLからフィードを見つけられませんでした。": "无法从此 URL 找到订阅源。",
+    "URLに接続できませんでした。アドレスを確認してください。": "无法连接 URL，请检查地址。",
+    "この購読は再試行できる状態ではありません。": "此订阅当前无法重试。",
+    "インポートジョブが見つかりません。": "找不到导入任务。",
+    "原文の言語を判定できませんでした。": "无法检测原文语言。",
+    "アカウント削除処理に失敗しました。再試行してください。": "账户删除失败，请重试。",
+    "購読が見つかりません。": "找不到订阅。",
+    "フィードに接続できませんでした。": "无法连接订阅源。",
+    "フィードを見つけられませんでした。": "找不到订阅源。",
+    "初回の記事取得に失敗しました。": "首次获取文章失败。",
+    "タグ名": "标签名称",
+  },
+  ko: {
+    "ネットワークに接続できません。時間をおいて再試行してください。": "네트워크에 연결할 수 없습니다. 나중에 다시 시도하세요.",
+    "この操作を行う権限がありません。": "이 작업을 수행할 권한이 없습니다.",
+    "入力内容を確認してください。": "입력 내용을 확인하세요.",
+    "対象が見つかりません。": "대상을 찾을 수 없습니다.",
+    "操作が競合しました。最新の状態を確認してください。": "작업이 충돌했습니다. 최신 상태를 확인하세요.",
+    "サーバーエラーが発生しました。時間をおいて再試行してください。": "서버 오류가 발생했습니다. 나중에 다시 시도하세요.",
+    "操作が混み合っています。少し待ってから再試行してください。": "작업이 많습니다. 잠시 후 다시 시도하세요.",
+    "このフィードはすでに購読しています。": "이미 구독 중인 피드입니다.",
+    "同じ名前のタグがすでにあります。": "같은 이름의 태그가 이미 있습니다.",
+    "タグが見つかりません。": "태그를 찾을 수 없습니다.",
+    "記事が見つかりません。": "기사를 찾을 수 없습니다.",
+    "ページ情報が無効です。再読み込みしてください。": "페이지 정보가 잘못되었습니다. 다시 로드하세요.",
+    "このURLからフィードを見つけられませんでした。": "이 URL에서 피드를 찾을 수 없습니다.",
+    "URLに接続できませんでした。アドレスを確認してください。": "URL에 연결할 수 없습니다. 주소를 확인하세요.",
+    "この購読は再試行できる状態ではありません。": "이 구독은 지금 다시 시도할 수 없습니다.",
+    "インポートジョブが見つかりません。": "가져오기 작업을 찾을 수 없습니다.",
+    "原文の言語を判定できませんでした。": "원문 언어를 감지할 수 없습니다.",
+    "アカウント削除処理に失敗しました。再試行してください。": "계정 삭제에 실패했습니다. 다시 시도하세요.",
+    "購読が見つかりません。": "구독을 찾을 수 없습니다.",
+    "フィードに接続できませんでした。": "피드에 연결할 수 없습니다.",
+    "フィードを見つけられませんでした。": "피드를 찾을 수 없습니다.",
+    "初回の記事取得に失敗しました。": "처음 기사 가져오기에 실패했습니다.",
+    "タグ名": "태그 이름",
+  },
+  es: {
+    "ネットワークに接続できません。時間をおいて再試行してください。": "No se puede conectar a la red. Inténtalo más tarde.",
+    "この操作を行う権限がありません。": "No tienes permiso para realizar esta acción.",
+    "入力内容を確認してください。": "Comprueba los datos introducidos.",
+    "対象が見つかりません。": "No se encontró el elemento.",
+    "操作が競合しました。最新の状態を確認してください。": "La operación entró en conflicto. Comprueba el estado más reciente.",
+    "サーバーエラーが発生しました。時間をおいて再試行してください。": "Se produjo un error del servidor. Inténtalo más tarde.",
+    "操作が混み合っています。少し待ってから再試行してください。": "Hay mucha actividad. Espera un momento e inténtalo de nuevo.",
+    "このフィードはすでに購読しています。": "Ya estás suscrito a este feed.",
+    "同じ名前のタグがすでにあります。": "Ya existe una etiqueta con ese nombre.",
+    "タグが見つかりません。": "No se encontró la etiqueta.",
+    "記事が見つかりません。": "No se encontró el artículo.",
+    "ページ情報が無効です。再読み込みしてください。": "La información de la página no es válida. Vuelve a cargarla.",
+    "このURLからフィードを見つけられませんでした。": "No se encontró ningún feed en esta URL.",
+    "URLに接続できませんでした。アドレスを確認してください。": "No se pudo conectar con la URL. Comprueba la dirección.",
+    "この購読は再試行できる状態ではありません。": "Esta suscripción no se puede reintentar ahora.",
+    "インポートジョブが見つかりません。": "No se encontró el trabajo de importación.",
+    "原文の言語を判定できませんでした。": "No se pudo detectar el idioma original.",
+    "アカウント削除処理に失敗しました。再試行してください。": "No se pudo eliminar la cuenta. Inténtalo de nuevo.",
+    "購読が見つかりません。": "Suscripción no encontrada.",
+    "フィードに接続できませんでした。": "No se pudo conectar con el feed.",
+    "フィードを見つけられませんでした。": "No se encontró el feed.",
+    "初回の記事取得に失敗しました。": "Falló la obtención inicial de artículos.",
+    "タグ名": "Nombre de etiqueta",
+  },
+};
+
 const CATALOGS: Record<SupportedLanguage, MessageCatalog> = {
   ja: {},
   en: {
@@ -475,6 +573,7 @@ const CATALOGS: Record<SupportedLanguage, MessageCatalog> = {
     ...STATUS_MESSAGES.en,
     ...EXTENSION_MESSAGES.en,
     ...USABILITY_MESSAGES.en,
+    ...ERROR_TRANSLATIONS.en,
     "もっと読み込む": "Load more", "閲覧開始": "Start reading", "読み上げ開始": "Start listening", "未読の記事がありません。": "There are no unread articles.",
     "メニュー": "Menu", "閉じる": "Close", "戻る": "Back", "展開": "Expand", "折りたたむ": "Collapse",
     "フィードを追加": "Add feed", "全ての記事": "All articles", "リーディングリスト": "Reading list", "ブックマーク": "Bookmarks",
@@ -518,6 +617,7 @@ const CATALOGS: Record<SupportedLanguage, MessageCatalog> = {
     ...STATUS_MESSAGES.zh,
     ...EXTENSION_MESSAGES.zh,
     ...USABILITY_MESSAGES.zh,
+    ...ERROR_TRANSLATIONS.zh,
     ...TRANSLATION_PROGRESS_MESSAGES.zh,
     "もっと読み込む": "加载更多", "閲覧開始": "开始阅读", "読み上げ開始": "开始朗读", "未読の記事がありません。": "没有未读文章。",
     "メニュー": "菜单", "閉じる": "关闭", "戻る": "返回", "展開": "展开", "折りたたむ": "收起", "フィードを追加": "添加订阅源", "全ての記事": "全部文章", "リーディングリスト": "阅读列表", "ブックマーク": "书签", "フィード": "订阅源", "購読管理": "订阅管理", "タグ管理": "标签管理", "処理ステータス": "处理状态", "設定": "设置", "タグなし": "无标签",
@@ -535,6 +635,7 @@ const CATALOGS: Record<SupportedLanguage, MessageCatalog> = {
     ...STATUS_MESSAGES.ko,
     ...EXTENSION_MESSAGES.ko,
     ...USABILITY_MESSAGES.ko,
+    ...ERROR_TRANSLATIONS.ko,
     ...TRANSLATION_PROGRESS_MESSAGES.ko,
     "もっと読み込む": "더 불러오기", "閲覧開始": "읽기 시작", "読み上げ開始": "낭독 시작", "未読の記事がありません。": "읽지 않은 기사가 없습니다.",
     "メニュー": "메뉴", "閉じる": "닫기", "戻る": "뒤로", "展開": "펼치기", "折りたたむ": "접기", "フィードを追加": "피드 추가", "全ての記事": "모든 기사", "リーディングリスト": "읽기 목록", "ブックマーク": "북마크", "フィード": "피드", "購読管理": "구독 관리", "タグ管理": "태그 관리", "処理ステータス": "처리 상태", "設定": "설정", "タグなし": "태그 없음", "未読": "읽지 않음", "既読": "읽음", "未読のみ": "읽지 않은 항목만", "既読のみ": "읽은 항목만", "未読にする": "읽지 않음으로 표시", "既読にする": "읽음으로 표시", "翻訳": "번역", "原文": "원문", "タイトルを翻訳": "제목 번역", "翻訳の準備": "번역 준비", "言語を確認": "언어 확인", "タイトルの翻訳はこの端末の中で行います。はじめに、翻訳したい言語をダウンロードしてください。": "제목 번역은 이 기기에서 처리합니다. 먼저 번역할 언어를 다운로드하세요.", "確認しています…": "확인 중…", "購読しているフィードに、翻訳が必要な言語はありません。": "구독 중인 피드에 번역이 필요한 언어가 없습니다.", "準備済み": "준비됨", "ダウンロード": "다운로드", "ダウンロード中…": "다운로드 중…", "このブラウザでは非対応": "이 브라우저에서는 지원되지 않음", "ここに無い言語の記事は、翻訳せず原文のまま表示します。": "여기에 없는 언어의 기사는 원문으로 표시합니다.", "一覧の翻訳トグルは、タイトルをこの言語へ翻訳します。": "목록의 번역 토글은 제목을 이 언어로 번역합니다.", "原文タイトルに戻す": "원문 제목 보기", "リーディングリストから削除": "읽기 목록에서 삭제", "リーディングリストに追加": "읽기 목록에 추가", "読み込み中…": "로드 중…", "更新": "새로고침", "更新中…": "새로고침 중…", "フィードを更新": "피드 새로고침", "フィードを更新しています…": "피드를 새로고침하는 중…", "すべて既読にする": "모두 읽음으로 표시", "まだ購読がありません。": "아직 구독이 없습니다.", "記事を取得しています…": "기사를 가져오는 중…", "表示できる記事がありません。": "표시할 기사가 없습니다.", "フィードを確認中…": "피드를 확인하는 중…", "追加": "추가", "追加完了": "추가됨", "記事取得中": "기사 가져오는 중", "タグ": "태그", "新しいタグ名": "새 태그 이름", "すべて取得": "모두 가져오기", "取得中…": "가져오는 중…", "翻訳中…": "번역 중…", "取得": "가져오기", "取得失敗": "가져오기 실패", "購読一覧": "구독 목록", "購読がありません。": "구독이 없습니다.", "購読が見つかりません": "구독을 찾을 수 없습니다", "購読解除": "구독 취소", "購読の操作": "구독 작업", "フィードURLを表示": "피드 URL 보기", "フィードURL": "피드 URL", "アカウント削除": "계정 삭제", "削除完了": "삭제됨", "削除する": "삭제", "サインアウト": "로그아웃", "テーマ": "테마", "表示": "표시", "言語": "언어", "日本語": "일본어", "原文のまま読む言語": "원문으로 읽을 언어", "記事の並び順": "기사 정렬", "システムに合わせる": "시스템 설정", "ライト": "라이트", "ダーク": "다크", "公開日時が新しい順": "게시일 최신순", "取得日時が新しい順": "가져온 시간 최신순", "リンクを常にブラウザで開く": "항상 브라우저에서 링크 열기", "選択した言語の記事は翻訳せず原文で表示します。": "선택한 언어의 기사는 번역하지 않고 원문으로 표시합니다.", "インポート": "가져오기", "エクスポート": "내보내기", "アップロード中…": "업로드 중…", "インポート処理中…": "가져오는 중…", "インポート完了": "가져오기 완료", "インポート失敗": "가져오기 실패", "再試行": "다시 시도", "前の記事": "이전 기사", "次の記事": "다음 기사",
@@ -549,6 +650,7 @@ const CATALOGS: Record<SupportedLanguage, MessageCatalog> = {
     ...STATUS_MESSAGES.es,
     ...EXTENSION_MESSAGES.es,
     ...USABILITY_MESSAGES.es,
+    ...ERROR_TRANSLATIONS.es,
     ...TRANSLATION_PROGRESS_MESSAGES.es,
     "もっと読み込む": "Cargar más", "閲覧開始": "Empezar a leer", "読み上げ開始": "Empezar a escuchar", "未読の記事がありません。": "No hay artículos sin leer.",
     "メニュー": "Menú", "閉じる": "Cerrar", "戻る": "Atrás", "展開": "Expandir", "折りたたむ": "Contraer", "フィードを追加": "Añadir feed", "全ての記事": "Todos los artículos", "リーディングリスト": "Lista de lectura", "ブックマーク": "Marcadores", "フィード": "Feeds", "購読管理": "Suscripciones", "タグ管理": "Etiquetas", "処理ステータス": "Estado", "設定": "Ajustes", "タグなし": "Sin etiqueta", "未読": "No leídos", "既読": "Leídos", "未読のみ": "Solo no leídos", "既読のみ": "Solo leídos", "未読にする": "Marcar como no leído", "既読にする": "Marcar como leído", "翻訳": "Traducción", "原文": "Original", "タイトルを翻訳": "Traducir títulos", "翻訳の準備": "Preparar traducción", "言語を確認": "Ver idiomas", "タイトルの翻訳はこの端末の中で行います。はじめに、翻訳したい言語をダウンロードしてください。": "Los títulos se traducen en este dispositivo. Empieza descargando los idiomas que quieras traducir.", "確認しています…": "Comprobando…", "購読しているフィードに、翻訳が必要な言語はありません。": "Ninguna de tus suscripciones necesita traducción.", "準備済み": "Listo", "ダウンロード": "Descargar", "ダウンロード中…": "Descargando…", "このブラウザでは非対応": "No compatible con este navegador", "ここに無い言語の記事は、翻訳せず原文のまま表示します。": "Los artículos en idiomas no listados se muestran en su idioma original.", "一覧の翻訳トグルは、タイトルをこの言語へ翻訳します。": "El conmutador de traducción de la lista traduce los títulos a este idioma.", "原文タイトルに戻す": "Mostrar títulos originales", "リーディングリストから削除": "Quitar de la lista de lectura", "リーディングリストに追加": "Añadir a la lista de lectura", "読み込み中…": "Cargando…", "更新": "Actualizar", "更新中…": "Actualizando…", "フィードを更新": "Actualizar feeds", "フィードを更新しています…": "Actualizando feeds…", "すべて既読にする": "Marcar todo como leído", "まだ購読がありません。": "Aún no tienes suscripciones.", "記事を取得しています…": "Obteniendo artículos…", "表示できる記事がありません。": "No hay artículos para mostrar.", "フィードを確認中…": "Comprobando feed…", "追加": "Añadir", "追加完了": "Añadido", "記事取得中": "Obteniendo artículos", "タグ": "Etiqueta", "新しいタグ名": "Nombre de la nueva etiqueta", "すべて取得": "Obtener todo", "取得中…": "Obteniendo…", "翻訳中…": "Traduciendo…", "取得": "Obtener", "取得失敗": "Error al obtener", "購読一覧": "Suscripciones", "購読がありません。": "No hay suscripciones.", "購読が見つかりません": "Suscripción no encontrada", "購読解除": "Cancelar suscripción", "購読の操作": "Acciones de suscripción", "フィードURLを表示": "Mostrar URL del feed", "フィードURL": "URL del feed", "アカウント削除": "Eliminar cuenta", "削除完了": "Eliminada", "削除する": "Eliminar", "サインアウト": "Cerrar sesión", "テーマ": "Tema", "表示": "Visualización", "言語": "Idioma", "日本語": "Japonés", "原文のまま読む言語": "Idiomas para leer en original", "記事の並び順": "Orden de artículos", "システムに合わせる": "Sistema", "ライト": "Claro", "ダーク": "Oscuro", "公開日時が新しい順": "Publicados más recientemente", "取得日時が新しい順": "Obtenidos más recientemente", "リンクを常にブラウザで開く": "Abrir siempre los enlaces en el navegador", "選択した言語の記事は翻訳せず原文で表示します。": "Los artículos en los idiomas seleccionados se muestran en su idioma original.", "インポート": "Importar", "エクスポート": "Exportar", "アップロード中…": "Subiendo…", "インポート処理中…": "Importando…", "インポート完了": "Importación completada", "インポート失敗": "Error de importación", "再試行": "Reintentar", "前の記事": "Artículo anterior", "次の記事": "Artículo siguiente",
@@ -595,8 +697,12 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export function errorMessage(error: unknown, language: SupportedLanguage = "ja"): string {
-  if (error instanceof ApiRequestError) return translate(ERROR_MESSAGES[error.code] ?? ERROR_MESSAGES.internal_error!, language);
-  return translate(ERROR_MESSAGES.internal_error!, language);
+  return translate(errorMessageForCode(error instanceof ApiRequestError ? error.code : undefined), language);
+}
+
+// The untranslated source text, for the extension, which translates on render.
+export function errorMessageForCode(code: string | undefined): string {
+  return (code && ERROR_MESSAGES[code]) || ERROR_MESSAGES.internal_error!;
 }
 
 const INITIAL_FETCH_ERROR_MESSAGES: Record<string, string> = {
