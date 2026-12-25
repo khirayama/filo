@@ -41,7 +41,17 @@ import Security
     func sendPasswordReset(email: String) async throws {
         isSubmitting = true
         defer { isSubmitting = false }
-        var request = URLRequest(url: endpoint("api/auth/request-password-reset")); request.httpMethod = "POST"; request.setValue("application/json", forHTTPHeaderField: "Content-Type"); request.httpBody = try JSONSerialization.data(withJSONObject: ["email": email.trimmingCharacters(in: .whitespacesAndNewlines), "redirectTo": AppConfig.webBaseURL.appendingPathComponent("reset-password").absoluteString]); let (_, response) = try await URLSession.shared.data(for: request); guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
+        var request = URLRequest(url: endpoint("api/auth/request-password-reset"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "email": email.trimmingCharacters(in: .whitespacesAndNewlines),
+            "redirectTo": AppConfig.webBaseURL.appendingPathComponent("reset-password").absoluteString,
+        ])
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
     }
     func authenticate(email: String, password: String, signUp: Bool) async throws {
         isSubmitting = true
@@ -57,23 +67,46 @@ import Security
         statusMessage = nil; errorMessage = nil
     }
 
-    private func endpoint(_ path: String, query: [String: String] = [:]) -> URL {
-        var components = URLComponents(url: AppConfig.apiBaseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
-        components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
-        return components.url!
+    private func endpoint(_ path: String) -> URL {
+        AppConfig.apiBaseURL.appendingPathComponent(path)
     }
 }
 
 private enum KeychainToken {
     static let service = "com.filo.app.better-auth"
-    static func get() -> String? { var result: CFTypeRef?; let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecReturnData as String: true]; guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }; return String(data: data, encoding: .utf8) }
-    static func set(_ value: String) { remove(); let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecValueData as String: Data(value.utf8), kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]; SecItemAdd(query as CFDictionary, nil) }
-    static func remove() { SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary) }
+
+    private static let item: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: service,
+    ]
+
+    static func get() -> String? {
+        var query = item
+        query[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func set(_ value: String) {
+        remove()
+        var attributes = item
+        attributes[kSecValueData as String] = Data(value.utf8)
+        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(attributes as CFDictionary, nil)
+    }
+
+    static func remove() {
+        SecItemDelete(item as CFDictionary)
+    }
 }
 
 struct BetterAuthView: View {
     @EnvironmentObject private var auth: BetterAuth
-    @State private var email = ""; @State private var password = ""; @State private var signUp = false; @State private var error: String?
+    @State private var email = ""
+    @State private var password = ""
+    @State private var signUp = false
+    @State private var error: String?
     @FocusState private var focusedField: AuthFocusField?
 
     var body: some View {
