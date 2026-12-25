@@ -1,6 +1,6 @@
 import { API_BASE_URL } from "./config";
-import { clearToken, getToken } from "./auth";
-import type { SupportedLanguage } from "../../web/src/lib/messages";
+import { clearToken, fetchOrFail, getToken } from "./auth";
+import { errorMessageForCode, type SupportedLanguage } from "../../web/src/lib/messages";
 import type { Theme } from "../../web/src/lib/theme";
 import type { ReaderItem } from "./reader";
 import { safeHttpUrl } from "./url";
@@ -28,7 +28,7 @@ export class ExtensionApiError extends Error {
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const token = await getToken();
   if (!token) throw new ExtensionApiError(401, "サインインが必要です。");
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchOrFail(`${API_BASE_URL}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -37,13 +37,13 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = await response.json().catch(() => null) as
-    | { data?: T; meta?: { nextCursor?: string | null }; error?: { message?: string } }
+    | { data?: T; meta?: { nextCursor?: string | null }; error?: { code?: string } }
     | null;
   if (response.status === 401) {
     await clearToken();
     throw new ExtensionApiError(401, "サインインが必要です。");
   }
-  if (!response.ok) throw new ExtensionApiError(response.status, json?.error?.message ?? "APIへの接続に失敗しました。");
+  if (!response.ok) throw new ExtensionApiError(response.status, errorMessageForCode(json?.error?.code));
   return json as T;
 }
 

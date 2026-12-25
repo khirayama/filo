@@ -1,3 +1,4 @@
+import { errorMessageForCode } from "../../web/src/lib/messages";
 import { API_BASE_URL } from "./config";
 
 // The session token lives in the extension origin's IndexedDB. chrome.storage
@@ -9,11 +10,6 @@ const DB_NAME = "filo";
 const STORE = "auth";
 const TOKEN = "token";
 export const SIGNED_IN_KEY = "filo:signedIn";
-
-interface AuthErrorResponse {
-  code?: string;
-  message?: string;
-}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -36,6 +32,15 @@ async function withStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStor
     });
   } finally {
     db.close();
+  }
+}
+
+// fetch() rejects with the browser's own English text when the network is down.
+export async function fetchOrFail(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Error(errorMessageForCode("network_error"));
   }
 }
 
@@ -96,14 +101,16 @@ export async function signUp(email: string, password: string): Promise<void> {
 }
 
 async function authenticate(action: string, body: Record<string, string>): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/${action}/email`, {
+  const response = await fetchOrFail(`${API_BASE_URL}/api/auth/${action}/email`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    const error = await response.json().catch(() => null) as AuthErrorResponse | null;
-    throw new Error(error?.message ?? "認証に失敗しました。");
+    // Better Auth answers in English; show the same text as the Web sign-in.
+    throw new Error(response.status === 429 || response.status >= 500
+      ? "認証に失敗しました。しばらくしてからもう一度お試しください。"
+      : "認証に失敗しました。メールアドレスとパスワードを確認してください。");
   }
   const token = response.headers.get("set-auth-token");
   if (!token) throw new Error("認証トークンを取得できませんでした。");
