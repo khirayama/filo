@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { ApiClient } from "../api/client";
 import type { ArticleListFilters, ArticleListItem, ArticleUserState } from "../api/types";
 import { errorMessage } from "../lib/messages";
-import { articleRemainsInList, restoreArticleReadStates } from "../lib/articleReadState";
+import { appendArticlePage, articleRemainsInList, restoreArticleReadStates } from "../lib/articleReadState";
 import { articleItem, trackEvent } from "../lib/analytics";
 import { useIsDesktop } from "./AppShell";
 import { useAppData } from "./AppDataContext";
@@ -108,7 +108,7 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
       const parsed = JSON.parse(filtersKey) as ArticleListFilters;
       const result = await api.listArticles({ ...parsed, cursor: nextCursor });
       if (generation.current !== gen) return;
-      setArticles((prev) => [...prev, ...result.articles]);
+      setArticles((prev) => appendArticlePage(prev, result.articles));
       setNextCursor(result.nextCursor);
     } catch (e) {
       if (generation.current !== gen) return;

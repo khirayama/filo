@@ -14,6 +14,13 @@ export function articleRemainsInList(
       && (filters.read === undefined || state.isRead === filters.read);
 }
 
+// Add the next page. Reading an article moves it behind the cursor of an
+// unread-first list, so a later page can return a row that is already shown.
+export function appendArticlePage(current: ArticleListItem[], page: ArticleListItem[]): ArticleListItem[] {
+  const ids = new Set(current.map((article) => article.id));
+  return [...current, ...page.filter((article) => !ids.has(article.id))];
+}
+
 // Restore read flags and hidden rows without reverting other row edits.
 export function restoreArticleReadStates(current: ArticleListItem[], previous: ArticleListItem[], restoreHidden = true): ArticleListItem[] {
   const states = new Map(previous.map((article) => [article.id, article.userState.isRead]));

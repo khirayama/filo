@@ -1,10 +1,16 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import type { ArticleListItem } from "../src/api/types.ts";
-import { articleRemainsInList, restoreArticleReadStates } from "../src/lib/articleReadState.ts";
+import { appendArticlePage, articleRemainsInList, restoreArticleReadStates } from "../src/lib/articleReadState.ts";
 
 const article = (id: number, isRead = false, isBookmarked = false) =>
   ({ id, userState: { isRead, inReadingList: false, isBookmarked } }) as ArticleListItem;
+
+test("the next page skips rows that are already shown", () => {
+  const shown = [article(3, true), article(2)];
+  assert.deepEqual(appendArticlePage(shown, [article(1), article(3, true)]), [article(3, true), article(2), article(1)]);
+  assert.deepEqual(appendArticlePage(shown, [article(3, true)]), shown);
+});
 
 test("failed bulk read restores hidden rows in order without another request", () => {
   const previous = [article(1), article(2), article(3)];
