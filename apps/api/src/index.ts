@@ -170,13 +170,18 @@ const scheduledTasks: Record<string, (env: Env) => Promise<void>> = {
     }
   },
 
-  // Retry recoverable account deletion jobs (max 5 attempts).
+  // Retry recoverable account deletion jobs (max 5 attempts), including ones
+  // left pending or running because the queue message was lost.
   async retryAccountDeletions(env) {
-    const { results: failedDeletions } = await env.DB.prepare(
-      "SELECT id FROM account_deletion_jobs WHERE status = 'failed' AND attempt_count < 5 LIMIT 10",
-    ).all<{ id: number }>();
-    if (failedDeletions.length === 0) return;
-    await env.JOBS.sendBatch(failedDeletions.map((job) => ({
+    const stalledBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { results: retryable } = await env.DB.prepare(
+      `SELECT id FROM account_deletion_jobs
+       WHERE attempt_count < 5
+         AND (status = 'failed' OR (status IN ('pending', 'running') AND updated_at < ?))
+       LIMIT 10`,
+    ).bind(stalledBefore).all<{ id: number }>();
+    if (retryable.length === 0) return;
+    await env.JOBS.sendBatch(retryable.map((job) => ({
       body: { jobType: "account_deletion" as const, deletionJobId: job.id, attempt: 1 },
     })));
   },
