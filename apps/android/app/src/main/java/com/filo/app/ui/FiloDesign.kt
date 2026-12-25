@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -581,6 +582,7 @@ fun <T> FiloSelect(
     label: String? = null,
 ) {
     val colors = Filo.colors
+    val selectedName = options.firstOrNull { it.first == selected }?.second.orEmpty()
     var open by remember { mutableStateOf(false) }
     var fieldWidth by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
@@ -594,12 +596,18 @@ fun <T> FiloSelect(
                 .clip(shape)
                 .background(colors.surface)
                 .border(1.dp, colors.border, shape)
-                .clickable(role = Role.DropdownList, onClickLabel = label) { open = true }
+                .semantics {
+                    if (label != null) {
+                        contentDescription = label
+                        stateDescription = selectedName
+                    }
+                }
+                .clickable(role = Role.DropdownList) { open = true }
                 .padding(start = 12.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                options.firstOrNull { it.first == selected }?.second.orEmpty(),
+                selectedName,
                 fontSize = 14.sp,
                 color = colors.text,
                 maxLines = 1,
