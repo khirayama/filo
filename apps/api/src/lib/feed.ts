@@ -1,5 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
-import { sha256Hex } from "./util";
+import { decodeEntities, sha256Hex } from "./util";
 
 export interface ParsedFeedItem {
   guid: string | null;
@@ -27,6 +27,9 @@ const parser = new XMLParser({
   processEntities: true,
   htmlEntities: true,
   trimValues: true,
+  // Feed text is text: a title of "1.10" or "true" must not become a number
+  // or a boolean.
+  parseTagValue: false,
 });
 
 function asArray<T>(value: T | T[] | undefined | null): T[] {
@@ -37,13 +40,26 @@ function asArray<T>(value: T | T[] | undefined | null): T[] {
 function text(node: unknown): string | null {
   if (node === undefined || node === null) return null;
   if (typeof node === "string") return node || null;
-  if (typeof node === "number") return String(node);
   if (typeof node === "object") {
     const obj = node as Record<string, unknown>;
     const inner = obj["#text"] ?? obj["__cdata"];
     if (inner !== undefined) return text(inner);
   }
   return null;
+}
+
+// Titles are shown as plain text, but feeds publish them with entities inside
+// CDATA or with inline markup. Only paired inline tags are removed, so a title
+// about "<div>" keeps its words.
+function plainTitle(node: unknown): string | null {
+  const value = text(node);
+  if (value === null) return null;
+  let title = value;
+  for (let previous = ""; previous !== title;) {
+    previous = title;
+    title = title.replace(/<(a|b|i|u|em|strong|span|small|mark|sub|sup|code|font)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi, "$2");
+  }
+  return decodeEntities(title).replace(/\s+/g, " ").trim() || null;
 }
 
 function parseDate(raw: string | null): string | null {
@@ -96,7 +112,7 @@ export function parseFeed(xml: string): ParsedFeed | null {
       return {
         guid: guid || null,
         url: text(it["link"]) || null,
-        title: text(it["title"]) ?? "(untitled)",
+        title: plainTitle(it["title"]) ?? "(untitled)",
         author: text(it["author"]) ?? text(it["dc:creator"]) ?? null,
         summary: text(it["description"]) ?? null,
         contentHtml: text(it["content:encoded"]) ?? null,
@@ -104,7 +120,7 @@ export function parseFeed(xml: string): ParsedFeed | null {
       } satisfies ParsedFeedItem;
     });
     return {
-      title: text(channel["title"]) ?? "(untitled feed)",
+      title: plainTitle(channel["title"]) ?? "(untitled feed)",
       siteUrl: text(channel["link"]) ?? null,
       selfUrl: atomLink(channel["atom:link"], "self"),
       description: text(channel["description"]) ?? null,
@@ -123,7 +139,7 @@ export function parseFeed(xml: string): ParsedFeed | null {
       return {
         guid: text(it["id"]) || null,
         url: atomLink(it["link"], null),
-        title: text(it["title"]) ?? "(untitled)",
+        title: plainTitle(it["title"]) ?? "(untitled)",
         author: authorNode ? text(authorNode["name"]) : null,
         summary: text(summary),
         contentHtml: text(content),
@@ -131,7 +147,7 @@ export function parseFeed(xml: string): ParsedFeed | null {
       } satisfies ParsedFeedItem;
     });
     return {
-      title: text(atom["title"]) ?? "(untitled feed)",
+      title: plainTitle(atom["title"]) ?? "(untitled feed)",
       siteUrl: atomLink(atom["link"], null),
       selfUrl: atomLink(atom["link"], "self"),
       description: text(atom["subtitle"]) ?? null,

@@ -89,6 +89,26 @@ describe("feed parsing", () => {
   });
 });
 
+describe("feed text", () => {
+  const rssItem = (item: string) =>
+    parseFeed(`<rss version="2.0"><channel><title>T</title><item>${item}</item></channel></rss>`)!.items[0]!;
+
+  it.each([
+    ["1.10", "1.10"],
+    ["true", "true"],
+    ["<![CDATA[AT&amp;T&#8217;s <em>new</em> plan]]>", "AT&T’s new plan"],
+    ["Centering a &lt;div&gt;", "Centering a <div>"],
+  ])("reads the title %s", (raw, expected) => {
+    expect(rssItem(`<title>${raw}</title>`).title).toBe(expected);
+  });
+
+  it("removes inline markup from Atom HTML titles", () => {
+    const feed = parseFeed(`<feed xmlns="http://www.w3.org/2005/Atom"><title>T</title>
+      <entry><id>1</id><title type="html">&lt;b&gt;Release&lt;/b&gt; 2.10</title></entry></feed>`)!;
+    expect(feed.items[0]!.title).toBe("Release 2.10");
+  });
+});
+
 describe("feed discovery", () => {
   afterEach(() => vi.unstubAllGlobals());
 
