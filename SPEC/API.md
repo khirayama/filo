@@ -11,6 +11,7 @@ Content-Type: `application/json`
 
 - [Common Rules](#common-rules)
 - [Health](#health)
+- [Bootstrap](#bootstrap)
 - [Settings](#settings)
 - [Subscriptions](#subscriptions)
 - [Tags](#tags)
@@ -118,7 +119,24 @@ Content-Type: `application/json`
 ### GET /api/v1/health
 
 - 唯一の認証不要 endpoint。deploy 後の疎通確認に使う
-- response: `{ status: "ok", time }`
+- response: `{ status: "ok", environment, time }`。`environment` は `development | production`
+
+## Bootstrap
+
+### GET /api/v1/bootstrap
+
+認証後の画面が最初に必要とする一覧を 1 request で返す。各要素の形と並びは、それぞれの endpoint と同じ。
+
+```json
+{
+  "data": {
+    "tags": [],
+    "subscriptions": [],
+    "settings": {},
+    "unreadCounts": { "allArticles": 12, "readingList": 3 }
+  }
+}
+```
 
 ## Settings
 
@@ -185,7 +203,9 @@ Returns current user's settings.
         "title": "Example Tech Blog",
         "siteUrl": "https://example.com",
         "feedUrl": "https://example.com/feed.xml",
-        "faviconUrl": "https://example.com/favicon.ico"
+        "faviconUrl": "https://example.com/favicon.ico",
+        "language": "en",
+        "latestPublishedAt": "2026-05-10T22:00:00Z"
       },
       "tagIds": [3, 5],
       "createdAt": "2026-05-11T10:00:00Z",
