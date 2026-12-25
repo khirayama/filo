@@ -43,6 +43,8 @@ export function createBetterAuth(env: Env) {
       // Email ownership is not part of the sign-up flow. Resend is used for
       // password reset messages only.
       requireEmailVerification: false,
+      // Someone who resets a password may be locking out whoever knew the old one.
+      revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => { await send(user.email, "Filo password reset", url); },
     },
   });
