@@ -170,7 +170,7 @@ fun SubscriptionDetailScreen(
             try {
                 val page = ApiClient.listArticles(requestFilters, cursor = cursor)
                 if (requestGeneration == articleGeneration.get() && requestFilters == filters()) {
-                    articles = articles + page.articles
+                    articles = appendingArticlePage(articles, page.articles)
                     nextCursor = page.nextCursor
                 }
             } catch (e: Exception) {

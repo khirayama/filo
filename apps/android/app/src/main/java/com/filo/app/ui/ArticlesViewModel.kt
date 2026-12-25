@@ -179,7 +179,7 @@ class ArticlesViewModel : ViewModel() {
             try {
                 val page = ApiClient.listArticles(requestFilters, cursor = cursor)
                 if (requestGeneration == articleGeneration && requestFilters == filters()) {
-                    articles = articles + page.articles
+                    articles = appendingArticlePage(articles, page.articles)
                     nextCursor = page.nextCursor
                 }
             } catch (e: Exception) {

@@ -11,6 +11,12 @@ class ArticleReadStateTest {
         ArticleUserState(read, false, bookmark),
     )
 
+    @Test fun nextPageSkipsRowsThatAreAlreadyShown() {
+        val shown = listOf(article(3, true), article(2))
+        assertEquals(shown + article(1), appendingArticlePage(shown, listOf(article(1), article(3, true))))
+        assertEquals(shown, appendingArticlePage(shown, listOf(article(3, true))))
+    }
+
     @Test fun restoresHiddenRowsInOrderWithoutAnotherRequest() {
         val previous = listOf(article(1), article(2), article(3))
         assertEquals(previous, restoringArticleReadStates(emptyList(), previous))
