@@ -135,8 +135,26 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
+// The encoding a document declares: a byte order mark, the Content-Type
+// charset, then an XML declaration or HTML meta tag. Older feeds and pages are
+// still published in Shift_JIS or EUC-JP. Unknown labels fall back to UTF-8.
+function decoderFor(bytes: Uint8Array, contentType: string | null): TextDecoder {
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder();
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be");
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le");
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 2048));
+  const label = contentType?.match(/charset\s*=\s*["']?([\w.:-]+)/i)?.[1]
+    ?? head.match(/^\s*<\?xml[^>]*\sencoding\s*=\s*["']([\w.:-]+)/i)?.[1]
+    ?? head.match(/<meta\b[^>]*charset\s*=\s*["']?([\w.:-]+)/i)?.[1];
+  try {
+    return new TextDecoder(label ?? "utf-8");
+  } catch {
+    return new TextDecoder();
+  }
+}
+
 // Read a response body with a byte cap so oversized remote documents cannot
-// exhaust Worker memory. Bodies are decoded as UTF-8, same as Response.text().
+// exhaust Worker memory.
 export async function readTextCapped(response: Response, maxBytes = MAX_RESPONSE_BYTES): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) return "";
@@ -158,7 +176,7 @@ export async function readTextCapped(response: Response, maxBytes = MAX_RESPONSE
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(merged);
+  return decoderFor(merged, response.headers.get("Content-Type")).decode(merged);
 }
 
 const TRACKING_PARAMS = /^(utm_|fbclid$|gclid$|yclid$|mc_cid$|mc_eid$)/;

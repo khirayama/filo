@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { safeFetch, withDefaultScheme } from "../src/lib/net";
+import { readTextCapped, safeFetch, withDefaultScheme } from "../src/lib/net";
 
 describe("safeFetch URL policy", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -57,5 +57,36 @@ describe("withDefaultScheme", () => {
     ["HTTPS://example.com", "HTTPS://example.com"],
   ])("normalizes %s", (input, expected) => {
     expect(withDefaultScheme(input)).toBe(expected);
+  });
+});
+
+describe("readTextCapped", () => {
+  // "日本" in Shift_JIS and EUC-JP.
+  const sjis = [0x93, 0xfa, 0x96, 0x7b];
+  const eucJp = [0xc6, 0xfc, 0xcb, 0xdc];
+  const ascii = (value: string) => [...new TextEncoder().encode(value)];
+  const read = (bytes: number[], contentType?: string) =>
+    readTextCapped(new Response(new Uint8Array(bytes), { headers: contentType ? { "Content-Type": contentType } : {} }));
+
+  it("uses the Content-Type charset", async () => {
+    expect(await read(sjis, "text/xml; charset=Shift_JIS")).toBe("日本");
+  });
+
+  it("uses the XML declaration", async () => {
+    expect(await read([...ascii('<?xml version="1.0" encoding="EUC-JP"?>'), ...eucJp])).toContain("日本");
+  });
+
+  it("uses the HTML meta tag", async () => {
+    expect(await read([...ascii('<html><meta http-equiv="Content-Type" content="text/html; charset=shift_jis">'), ...sjis]))
+      .toContain("日本");
+  });
+
+  it("falls back to UTF-8", async () => {
+    expect(await read(ascii("日本"))).toBe("日本");
+    expect(await read(ascii("日本"), "text/xml; charset=nonsense")).toBe("日本");
+  });
+
+  it("rejects a body over the cap", async () => {
+    await expect(readTextCapped(new Response("12345"), 4)).rejects.toMatchObject({ code: "feed_unreachable" });
   });
 });
