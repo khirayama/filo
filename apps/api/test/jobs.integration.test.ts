@@ -127,4 +127,34 @@ describe("background jobs", () => {
     ]);
     expect(sent).toEqual([{ jobType: "extract_content", articleId: second }]);
   });
+
+  it("previews the summary even when the body is longer", async () => {
+    const feedId = createFeed(t, "https://example.com/feed");
+    const client = createClient(t, user);
+    await client("GET", "/articles");
+    t.exec("INSERT INTO subscriptions (user_id, feed_id, sort_order) VALUES (?, ?, 10)", user.id, feedId);
+    addArticles(t, feedId, [{}]);
+    const preview = async (summary: string) => {
+      t.exec("UPDATE articles SET rss_summary = ?, rss_content_html = '<p>The whole body</p>'", summary);
+      return (await client<{ data: Array<{ previewText: string }> }>("GET", "/articles")).body.data[0]!.previewText;
+    };
+    expect(await preview("<p>Short</p>")).toBe("Short");
+    expect(await preview('<img src="x">')).toBe("The whole body");
+  });
+
+  it("previews a long article body without leaking cut-off markup", async () => {
+    const feedId = createFeed(t, "https://example.com/feed");
+    const client = createClient(t, user);
+    await client("GET", "/articles");
+    t.exec("INSERT INTO subscriptions (user_id, feed_id, sort_order) VALUES (?, ?, 10)", user.id, feedId);
+    const [id] = addArticles(t, feedId, [{}]);
+    const preview = async (html: string) => {
+      t.exec("UPDATE articles SET rss_content_html = ? WHERE id = ?", html, id);
+      const { body } = await client<{ data: Array<{ previewText: string }> }>("GET", "/articles");
+      return body.data[0]!.previewText;
+    };
+    expect(await preview(`<p>Hello</p><img src="data:${"x".repeat(30_000)}">`)).toBe("Hello");
+    expect(await preview(`<p>Hello</p><script>${"x".repeat(30_000)}</script>`)).toBe("Hello");
+    expect(await preview("<p>1 < 2</p>")).toBe("1 < 2");
+  });
 });

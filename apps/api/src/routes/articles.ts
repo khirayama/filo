@@ -32,6 +32,13 @@ function parseCollectionQuery(raw: string | undefined, name: string): true | und
   throw errors.validation(`${name} must be true`);
 }
 
+// Cutting HTML at a fixed length can end inside a script, a style or a tag.
+function dropCutMarkup(html: string): string {
+  return html
+    .replace(/<(script|style)\b(?![\s\S]*<\/\1>)[\s\S]*$/i, "")
+    .replace(/<[a-z/!][^>]*$/i, "");
+}
+
 interface ArticleListRow {
   id: number;
   title: string;
@@ -99,8 +106,13 @@ function articleWithinCursor(sort: string, cursor: ArticleCursor, alias = "a"): 
   return { sql: `(${alias}.published_at IS NULL AND ${alias}.id < ?)`, binds: [cursor.id] };
 }
 
+// The list only shows the first 200 characters, so it does not load whole
+// article bodies.
+const PREVIEW_SOURCE_LENGTH = 20_000;
+
 const ARTICLE_LIST_COLUMNS = `
-  a.id, a.title, a.canonical_url, a.rss_summary, a.rss_content_html,
+  a.id, a.title, a.canonical_url, a.rss_summary,
+  substr(a.rss_content_html, 1, ${PREVIEW_SOURCE_LENGTH}) AS rss_content_html,
   a.published_at, a.fetched_at, a.source_language,
   f.id AS feed_id, f.title AS feed_title, f.favicon_url AS feed_favicon_url,
   (${EFFECTIVE_IS_READ}) AS is_read,
@@ -585,12 +597,8 @@ export const articleRoutes = new Hono<AppContext>()
     const data = [];
     for (const row of page) {
       const context = contexts.get(row.feed_id) ?? { subscriptionIds: [], tagIds: [] };
-      const summaryText = row.rss_summary ? htmlToText(row.rss_summary) : null;
-      const contentText = row.rss_content_html ? htmlToText(row.rss_content_html) : null;
-      const bestText = (summaryText && contentText)
-        ? (contentText.length > summaryText.length ? contentText : summaryText)
-        : (summaryText ?? contentText);
-      const preview = previewFrom(bestText);
+      const preview = previewFrom(row.rss_summary && htmlToText(row.rss_summary))
+        ?? previewFrom(row.rss_content_html && htmlToText(dropCutMarkup(row.rss_content_html)));
       data.push({
         id: row.id,
         title: row.title,
