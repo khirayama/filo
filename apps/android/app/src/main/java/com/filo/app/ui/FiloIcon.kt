@@ -87,6 +87,8 @@ fun FiloIcon(
     size: Dp = 18.dp,
     tint: Color = Filo.colors.muted,
     filled: Boolean = false,
+    // Line width in units of the 24-unit icon grid.
+    stroke: Float = ICON_STROKE,
     contentDescription: String? = null,
 ) {
     Canvas(
@@ -101,7 +103,7 @@ fun FiloIcon(
             drawPath(
                 path,
                 color = tint,
-                style = Stroke(width = ICON_STROKE, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
         }
     }
