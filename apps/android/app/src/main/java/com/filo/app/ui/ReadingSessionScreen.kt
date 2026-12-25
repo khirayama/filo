@@ -1,10 +1,12 @@
 package com.filo.app.ui
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -18,6 +20,8 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -753,7 +758,7 @@ class ReadingPlayerController(
         context.stopService(Intent(context, TtsMediaService::class.java))
     }
 
-    private fun notifyMedia() {
+    fun notifyMedia() {
         if (!isPlaying && !mediaNotificationShown) return
         val item = currentItem ?: return
         val alreadyShown = mediaNotificationShown
@@ -826,6 +831,19 @@ fun ReadingSessionScreen(
     val context = LocalContext.current
     val busy = player.isPlaying || player.isPreparing
     LaunchedEffect(autoplay, temporaryUrl, directArticle) { player.start(autoplay, temporaryUrl, directArticle) }
+    // Android 13+ needs permission for the media notification. Ask once the
+    // reading that it controls has started, then post what was held back.
+    var askedForNotifications by rememberSaveable { mutableStateOf(false) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) player.notifyMedia()
+    }
+    LaunchedEffect(player.isPlaying) {
+        if (!player.isPlaying || askedForNotifications || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
+        askedForNotifications = true
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     // Back walks the page history first; the first page closes the screen.
     BackHandler(enabled = history.canGoBack) { history.goBack() }
 

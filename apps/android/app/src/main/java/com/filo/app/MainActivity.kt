@@ -1,16 +1,13 @@
 package com.filo.app
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -99,14 +96,10 @@ class MainActivity : ComponentActivity() {
     // URLs shared one after another wait their turn instead of replacing the
     // one on screen; adding or cancelling moves on to the next (iOS `SharedURLInbox`).
     private val sharedUrls = mutableStateListOf<String>()
-    // Android 13+ suppresses the reading media notification without this.
-    private val notificationPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         receiveSharedUrl(intent)
-        requestNotificationPermissionIfNeeded()
         LanguagePreference.load(this)
         ThemePreference.load(this)
         enableEdgeToEdge()
@@ -141,12 +134,6 @@ class MainActivity : ComponentActivity() {
         // same share again.
         intent?.removeExtra(Intent.EXTRA_TEXT)
         if (intent?.action != Intent.ACTION_SEND) intent?.data = null
-    }
-
-    private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun extractSharedUrl(intent: Intent?): String? {
