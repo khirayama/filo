@@ -115,6 +115,8 @@ Web本番は `apps/web/.env.production.example` を参照し、Pagesのproductio
 environmentへ `VITE_API_BASE_URL=https://api.filoreader.app` を登録する。development用ファイルの値を
 Pagesへアップロードしない。Pages deployは `--branch` を付けずproductionへ行う。
 
+パスワードを再設定すると、その user の既存 session をすべて失効させる。
+
 パスワードリセットメールの `redirectTo` は iOS / Android とも Web の
 `/reset-password` を指す。`filo://auth/reset` のような custom scheme は
 他アプリが横取りできるため、認証リンクには使わない。
