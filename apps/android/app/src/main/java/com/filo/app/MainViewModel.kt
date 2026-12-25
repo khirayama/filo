@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
@@ -123,7 +124,11 @@ class MainViewModel : ViewModel() {
             try {
                 block()
             } catch (error: Exception) {
-                val message = (error as? AuthMessageException)?.text ?: AppText("認証に失敗しました")
+                val message = when (error) {
+                    is AuthMessageException -> error.text
+                    is IOException -> AppText("ネットワークに接続できません。時間をおいて再試行してください。")
+                    else -> AppText("認証に失敗しました")
+                }
                 update { copy(isSubmitting = false, errorMessage = message) }
             }
         }
