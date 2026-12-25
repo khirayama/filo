@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env, JobMessage } from "../src/env";
 import worker from "../src/index";
+import { OUTLINES_PER_MESSAGE, runOpmlImport } from "../src/jobs/opmlImport";
 import { addArticles, createClient, createFeed, createUser, type TestUser } from "./support/app";
 import { createTestD1, type TestD1 } from "./support/d1";
 
@@ -30,6 +31,49 @@ describe("background jobs", () => {
     } as unknown as ExecutionContext);
     await Promise.all(pending);
   }
+
+  describe("OPML import", () => {
+    // The last outline has no valid URL; the others are feeds that already exist.
+    const feedCount = OUTLINES_PER_MESSAGE * 2;
+
+    interface OpmlRow { status: string; total_count: number; created_count: number; skipped_count: number; failed_count: number }
+    const job = () => t.rows<OpmlRow>(
+      "SELECT status, total_count, created_count, skipped_count, failed_count FROM opml_import_jobs",
+    )[0]!;
+    const importMessages = () => sent.filter((message) => message.jobType === "opml_import");
+
+    beforeEach(() => {
+      const urls = Array.from({ length: feedCount }, (_, i) => `https://example.com/${i}.xml`);
+      for (const url of urls) createFeed(t, url);
+      const outlines = [...urls, "not a url"].map((url) => `<outline xmlUrl="${url}"/>`).join("");
+      t.exec(
+        "INSERT INTO opml_import_jobs (user_id, source_xml) VALUES (?, ?)",
+        user.id,
+        `<opml version="2.0"><body>${outlines}</body></opml>`,
+      );
+    });
+
+    it("imports a few outlines per message until the file is done", async () => {
+      await runOpmlImport(env, 1);
+      expect(job()).toMatchObject({ status: "running", created_count: OUTLINES_PER_MESSAGE });
+      expect(importMessages()).toHaveLength(1);
+
+      await runOpmlImport(env, 1);
+      await runOpmlImport(env, 1);
+      expect(job()).toEqual({
+        status: "completed", total_count: feedCount + 1, created_count: feedCount, skipped_count: 0, failed_count: 1,
+      });
+      expect(importMessages()).toHaveLength(2);
+      expect(t.rows("SELECT id FROM subscriptions")).toHaveLength(feedCount);
+    });
+
+    it("does not count outlines twice when a message is delivered twice at once", async () => {
+      await Promise.all([runOpmlImport(env, 1), runOpmlImport(env, 1)]);
+      const { created_count, skipped_count, failed_count } = job();
+      expect(created_count + skipped_count + failed_count).toBe(OUTLINES_PER_MESSAGE);
+      expect(importMessages()).toHaveLength(1);
+    });
+  });
 
   it("retries failed and stalled account deletions from cron", async () => {
     const fresh = new Date().toISOString();
