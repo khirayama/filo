@@ -88,7 +88,8 @@ account deletion 専用:
 ### 記事
 
 - `canonical_url` は RSS 実データ欠損を考慮して nullable とする
-- `dedupe_key` は `guid` を優先し、利用できない場合は正規化 `canonical_url`、さらに取れない場合は `title + published_at + author` を入力にした安定ハッシュから生成する
+- `dedupe_key` は `guid` を優先し、利用できない場合は正規化 `canonical_url`、さらに取れない場合は `title + published_at + author` を入力にした安定ハッシュから生成する。URL のフラグメントは `canonical_url` からは除くが、同じページの各項目を指すフィードがあるため `dedupe_key` には残す
+- `published_at` が取得時点より未来の記事は、一覧の先頭に残り続けないよう `fetched_at` を `published_at` として保存する。以後の取得でも変えない
 - article 再fetch で metadata が変化した場合は `articles` の該当列と `updated_at` を更新してよい
 
 ### 言語と翻訳
