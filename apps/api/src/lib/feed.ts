@@ -186,7 +186,7 @@ export function discoverFeedUrlsInHtml(html: string, baseUrl: string): string[] 
     const value = href?.[2] ?? href?.[3] ?? href?.[4];
     if (!value) continue;
     try {
-      results.push(new URL(value, baseUrl).toString());
+      results.push(new URL(decodeEntities(value), baseUrl).toString());
     } catch {
       // skip invalid href
     }

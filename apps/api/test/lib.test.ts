@@ -138,6 +138,23 @@ describe("feed discovery", () => {
     expect(discovered.feedUrl).toBe("https://example.com/blog/feed/");
   });
 
+  it("resolves feed links against the page a redirect ended on", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.host === "example.com") {
+        return new Response(null, { status: 301, headers: { Location: "https://www.example.org/blog/" } });
+      }
+      if (url.pathname === "/blog/feed" && url.search === "?a=1&b=2") {
+        return new Response("<rss version=\"2.0\"><channel><title>Moved</title></channel></rss>");
+      }
+      if (url.pathname === "/blog/") {
+        return new Response('<link rel="alternate" type="application/rss+xml" href="feed?a=1&amp;b=2">');
+      }
+      return new Response("", { status: 404 });
+    }));
+    expect((await discoverFeed("https://example.com/")).feedUrl).toBe("https://www.example.org/blog/feed?a=1&b=2");
+  });
+
   it("recovers a feed link from an HTML error page", async () => {
     const feedXml = `<?xml version="1.0"?><rss version="2.0"><channel>
       <title>Recovered feed</title><link>https://example.com</link>

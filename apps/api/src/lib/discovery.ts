@@ -1,6 +1,7 @@
 import { ApiError } from "./errors";
 import { COMMON_FEED_PATHS, discoverFeedUrlsInHtml, looksLikeFeed, parseFeed, type ParsedFeed } from "./feed";
 import { alternateTrailingSlashUrl, canonicalizeFeedUrl, readTextCapped, safeFetch, safeHttpUrl } from "./net";
+import { decodeEntities } from "./util";
 
 export interface DiscoveredFeed {
   feedUrl: string;
@@ -73,15 +74,18 @@ export async function discoverFeed(inputUrl: string): Promise<DiscoveredFeed> {
   const direct = await tryFetchFeed(inputUrl);
   if (direct) return direct;
 
+  // Links in the page, and the site's common feed paths, are relative to where
+  // the redirects ended, not to the URL that was typed.
   let response: Response;
+  let pageUrl: string;
   try {
-    ({ response } = await safeFetch(inputUrl, { headers: { Accept: "text/html,application/xhtml+xml" } }));
+    ({ response, finalUrl: pageUrl } = await safeFetch(inputUrl, { headers: { Accept: "text/html,application/xhtml+xml" } }));
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new ApiError(400, "feed_unreachable", "Could not reach URL");
   }
   const html = await readTextCapped(response);
-  const candidates = discoverFeedUrlsInHtml(html, inputUrl);
+  const candidates = discoverFeedUrlsInHtml(html, pageUrl);
   for (const candidate of candidates) {
     const found = await tryFetchFeed(candidate);
     if (found) return found;
@@ -91,7 +95,7 @@ export async function discoverFeed(inputUrl: string): Promise<DiscoveredFeed> {
     throw new ApiError(400, "feed_unreachable", `URL responded with status ${response.status}`);
   }
 
-  const base = new URL(inputUrl);
+  const base = new URL(pageUrl);
   for (const path of COMMON_FEED_PATHS) {
     const candidate = new URL(path, `${base.protocol}//${base.host}`).toString();
     const found = await tryFetchFeed(candidate);
@@ -112,7 +116,7 @@ function discoverFaviconUrlInHtml(html: string, baseUrl: string): string | null 
     const href = tag.match(/href\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i);
     const value = href?.[2] ?? href?.[3] ?? href?.[4];
     if (!value) continue;
-    const url = safeHttpUrl(value, baseUrl);
+    const url = safeHttpUrl(decodeEntities(value), baseUrl);
     if (!url) continue;
     const sizeMatch = tag.match(/sizes\s*=\s*["']?(\d+)/i);
     const size = sizeMatch ? Number(sizeMatch[1]) : 0;
@@ -124,13 +128,14 @@ function discoverFaviconUrlInHtml(html: string, baseUrl: string): string | null 
 }
 
 export async function faviconUrlFor(siteUrl: string | null, feedUrl: string): Promise<string | null> {
-  const siteBase = siteUrl ?? feedUrl;
+  let siteBase = siteUrl ?? feedUrl;
   try {
-    const { response } = await safeFetch(siteBase, {
+    const { response, finalUrl } = await safeFetch(siteBase, {
       headers: { Accept: "text/html,application/xhtml+xml" },
       timeoutMs: 5_000,
     });
     if (response.ok) {
+      siteBase = finalUrl;
       const html = await readTextCapped(response);
       const found = discoverFaviconUrlInHtml(html, siteBase);
       if (found) return found;
