@@ -285,7 +285,7 @@ npx wrangler d1 execute filo-db --remote --env production --file migrations/0019
 以下は運用目標として合意されているが、コード上には存在しない。実装するまで「守られている」前提を置かない。
 
 - staging 環境、および staging smoke test を挟む二段階 deploy
-- CI は API / Web / Extension のみ。iOS / Android と migration dry-run はローカル実行
+- CI は API / Web / Extension を常に、iOS / Android は該当アプリの変更時に検証する。iOS / Android はダミーの設定（`.github/ci`）で debug build と unit test まで行う。migration dry-run はローカル実行
 - 構造化ログ（`jobId` / `userId` / `route` / `durationMs` / `errorCode` などの共通フィールド）
 - メトリクスとアラート（5xx rate、queue backlog、paused feed の増加など）
 - D1 の定期 backup と復旧手順の検証

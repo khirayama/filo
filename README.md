@@ -51,7 +51,8 @@ Web は `apps/web/.env.development.example`、拡張機能は
 を参考に設定する。API は `apps/api/README.md` を参照する。
 
 GitHub Actions でも各アプリを `npm ci` から検証し、クライアントの開発・本番ビルドと
-脆弱性検査を行う。週次でも実行し、Dependabot で npm / Gradle / Actions の更新を確認する。
+脆弱性検査を行う。iOS / Android は該当アプリの変更時に、ダミーの設定で
+debug build と unit test を行う。週次でも実行し、Dependabot で npm / Gradle / Actions の更新を確認する。
 
 Web の Transformers.js は Safari での翻訳互換性のため 3.8.1 を維持している。
 その Node.js 用画像処理依存 `sharp` は、脆弱性を解消した 0.35.5 以降に限定して
