@@ -19,6 +19,8 @@ interface FeedRow {
   id: number;
   feed_url: string;
   status: string;
+  site_url: string | null;
+  favicon_url: string | null;
   language: string | null;
   language_source: string | null;
 }
@@ -26,6 +28,7 @@ interface FeedRow {
 interface FetchStateRow {
   http_etag: string | null;
   http_last_modified: string | null;
+  last_fetched_at: string | null;
   consecutive_failures: number;
 }
 
@@ -391,7 +394,7 @@ export async function runFetchFeed(
   feedId: number,
   reason: FetchFeedReason
 ): Promise<void> {
-  const feed = await env.DB.prepare("SELECT id, feed_url, status, language, language_source FROM feeds WHERE id = ?")
+  const feed = await env.DB.prepare("SELECT id, feed_url, status, site_url, favicon_url, language, language_source FROM feeds WHERE id = ?")
     .bind(feedId)
     .first<FeedRow>();
   if (!feed) {
@@ -413,7 +416,7 @@ export async function runFetchFeed(
   };
 
   const state = await env.DB.prepare(
-    "SELECT http_etag, http_last_modified, consecutive_failures FROM feed_fetch_states WHERE feed_id = ?"
+    "SELECT http_etag, http_last_modified, last_fetched_at, consecutive_failures FROM feed_fetch_states WHERE feed_id = ?"
   )
     .bind(feedId)
     .first<FetchStateRow>();
@@ -468,12 +471,13 @@ export async function runFetchFeed(
     // A feed without a usable <link> keeps its stored site_url (COALESCE below);
     // only the favicon lookup falls back to the feed's own host.
     const siteUrl = safeHttpUrl(parsed.siteUrl, canonicalFeedUrl);
-    let faviconUrl: string | null = null;
-    try {
-      faviconUrl = await faviconUrlFor(siteUrl, canonicalFeedUrl);
-    } catch {
-      // favicon refresh failure should not block feed ingestion
-    }
+    // Finding the favicon downloads the site's home page, so look again only
+    // when it can have changed: none is stored, the site moved, or this is the
+    // first fetch of the (UTC) day.
+    const checkFavicon = !feed.favicon_url
+      || (siteUrl !== null && siteUrl !== feed.site_url)
+      || state?.last_fetched_at?.slice(0, 10) !== now.slice(0, 10);
+    const faviconUrl = checkFavicon ? await faviconUrlFor(siteUrl, canonicalFeedUrl) : null;
     // フィード言語は発行者の申告を最優先し、無ければ全 item を連結した長文から判定する。
     // 単独のタイトルでは誤判定するが、連結すれば安定して当たる(lib/languageDetect.ts)。
     const detectedFeed = detectFeedLanguage(

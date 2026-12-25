@@ -92,4 +92,19 @@ describe("URLs stored by a feed fetch", () => {
     await runFetchFeed({ DB: t.db } as unknown as Env, feedId, "initial");
     expect(t.rows("SELECT status FROM feeds WHERE id = ?", feedId)).toEqual([{ status: "active" }]);
   });
+
+  it("looks for the favicon once a day", async () => {
+    const xml = rss("<link>https://example.com/</link>", "");
+    const homePageRequests = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === "https://example.com/").length;
+
+    await fetchWith(xml);
+    expect(homePageRequests()).toBe(1);
+    await fetchWith(xml);
+    expect(homePageRequests()).toBe(0);
+
+    t.exec("UPDATE feed_fetch_states SET last_fetched_at = '2020-01-01T00:00:00.000Z'");
+    await fetchWith(xml);
+    expect(homePageRequests()).toBe(1);
+  });
 });
