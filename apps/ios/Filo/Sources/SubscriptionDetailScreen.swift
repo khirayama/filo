@@ -638,7 +638,7 @@ struct SubscriptionDetailScreen: View {
     private func statusBar(_ subscription: Subscription) -> some View {
         FlowLayout(spacing: 8) {
             SubscriptionHealthView(subscription: subscription)
-                .frame(height: FiloMetrics.controlHeightSmall)
+                .frame(minHeight: FiloMetrics.controlHeightSmall)
             if subscription.initialFetchStatus == "failed" {
                 FiloButton("初回取得を再試行", small: true) { Task { await model.retryInitialFetch() } }
             } else if subscription.feedHealthStatus == "paused" {
@@ -687,7 +687,7 @@ struct TagPicker: View {
                         .filoFont(13, .medium)
                         .foregroundStyle(FiloPalette.text)
                         .padding(.horizontal, 10)
-                        .frame(height: FiloMetrics.controlHeightSmall)
+                        .frame(minHeight: FiloMetrics.controlHeightSmall)
                         .background(RoundedRectangle(cornerRadius: FiloMetrics.radiusSmall).fill(FiloPalette.surface))
                         .overlay(RoundedRectangle(cornerRadius: FiloMetrics.radiusSmall).strokeBorder(FiloPalette.border, lineWidth: 1))
                 }

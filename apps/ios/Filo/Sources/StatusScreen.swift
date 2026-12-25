@@ -156,7 +156,7 @@ struct StatusScreen: View {
                     Text(sub.lastFetchedAt.map { DateFormatting.time($0) } ?? "—")
                         .filoFont(12)
                         .foregroundStyle(FiloPalette.muted)
-                        .frame(height: 20)
+                        .frame(minHeight: 20)
                 }
                 if let rowError {
                     Text(rowError)

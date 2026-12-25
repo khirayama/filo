@@ -347,7 +347,7 @@ struct FiloChip: View {
                 .lineLimit(1)
                 .foregroundStyle(isOn ? FiloPalette.accent : FiloPalette.text)
                 .padding(.horizontal, 12)
-                .frame(height: FiloMetrics.controlHeightSmall)
+                .frame(minHeight: FiloMetrics.controlHeightSmall)
                 .background(Capsule().fill(isOn ? FiloPalette.accentSoft : .clear))
                 .overlay(Capsule().strokeBorder(isOn ? FiloPalette.accent.opacity(0.45) : FiloPalette.border, lineWidth: 1))
                 .contentShape(Capsule())
@@ -392,7 +392,7 @@ struct FiloBadge: View {
             .lineLimit(1)
             .foregroundStyle(tone.foreground)
             .padding(.horizontal, 7)
-            .frame(height: 20)
+            .frame(minHeight: 20)
             .background(RoundedRectangle(cornerRadius: FiloMetrics.radiusSmall).fill(tone.background))
     }
 }
@@ -654,7 +654,7 @@ struct FiloTextField: View {
             .onSubmit(onSubmit)
             .focused($isFocused)
             .padding(.horizontal, 12)
-            .frame(height: FiloMetrics.controlHeight)
+            .frame(minHeight: FiloMetrics.controlHeight)
             .background(RoundedRectangle(cornerRadius: FiloMetrics.radius).fill(FiloPalette.surface))
             .overlay(
                 RoundedRectangle(cornerRadius: FiloMetrics.radius)
@@ -695,7 +695,7 @@ struct FiloSelect<Value: Hashable>: View {
             .padding(.leading, 12)
             .padding(.trailing, 10)
             .frame(minWidth: minWidth, maxWidth: minWidth == nil ? .infinity : nil)
-            .frame(height: FiloMetrics.controlHeight)
+            .frame(minHeight: FiloMetrics.controlHeight)
             .background(RoundedRectangle(cornerRadius: FiloMetrics.radius).fill(FiloPalette.surface))
             .overlay(RoundedRectangle(cornerRadius: FiloMetrics.radius).strokeBorder(FiloPalette.border, lineWidth: 1))
             .contentShape(Rectangle())

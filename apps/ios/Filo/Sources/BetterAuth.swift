@@ -335,7 +335,7 @@ private struct AuthInputField<Content: View>: View {
                 Image(systemName: icon)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FiloPalette.muted)
-                    .frame(width: 20)
+                    .frame(minWidth: 20)
                 content
                     .font(.body)
                     .foregroundStyle(FiloPalette.text)
