@@ -179,5 +179,3 @@ account deletion 専用:
 shared data の自動 retention 削除は `article_contents` を除いて導入していない。D1 は 1 database あたりの容量に上限があり（Workers Free `500MB` / Workers Paid `10GB`）、超えると書き込みが失敗する。database size が上限の `60%`（Free `300MB` / Paid `6GB`）、または月次インフラコストが予算比 `120%` を 2 週連続で超えた場合は、記事の retention（collection に入っていない古い記事の削除と導出カウンターの減算）を次リリース優先事項として扱う。
 
 `article_contents` は fallback 専用の短期キャッシュとし、最終利用から 7 日を過ぎた行を削除する。Hourly cron が `updated_at` を最終利用時刻として扱い、1 回あたり最大 500 行を削除する。
-
-## Incident Runbooks
