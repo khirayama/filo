@@ -424,7 +424,7 @@ fun FiloButton(
     }
     Row(
         modifier = modifier
-            .height(if (small) Filo.ControlHeightSm else Filo.ControlHeight)
+            .heightIn(min = if (small) Filo.ControlHeightSm else Filo.ControlHeight)
             .alpha(if (!enabled && !primaryDisabled) 0.45f else 1f)
             .clip(shape)
             .background(background)
@@ -456,7 +456,7 @@ fun FiloChip(
     val colors = Filo.colors
     Row(
         modifier = modifier
-            .height(Filo.ControlHeightSm)
+            .heightIn(min = Filo.ControlHeightSm)
             .clip(CircleShape)
             .background(if (active) colors.accentSoft else Color.Transparent)
             .border(1.dp, if (active) colors.accent.copy(alpha = 0.45f) else colors.border, CircleShape)
@@ -536,7 +536,7 @@ fun FiloTextField(
         cursorBrush = SolidColor(colors.accent),
         textStyle = TextStyle(fontSize = textSize.sp, color = colors.text),
         modifier = modifier
-            .height(height)
+            .heightIn(min = height)
             .alpha(if (enabled) 1f else 0.6f)
             .then(if (focused) Modifier.border(3.dp, colors.accentSoft, shape) else Modifier)
             .background(if (focused) colors.surface else background, shape)
@@ -586,7 +586,7 @@ fun <T> FiloSelect(
             modifier = Modifier
                 .fillMaxWidth()
                 .onSizeChanged { fieldWidth = with(density) { it.width.toDp() } }
-                .height(Filo.ControlHeight)
+                .heightIn(min = Filo.ControlHeight)
                 .clip(shape)
                 .background(colors.surface)
                 .border(1.dp, colors.border, shape)
@@ -744,7 +744,7 @@ fun FiloBadge(label: String, tone: BadgeTone = BadgeTone.Muted) {
     val tones = toneColors(tone)
     Box(
         modifier = Modifier
-            .height(20.dp)
+            .heightIn(min = 20.dp)
             .background(tones.background, RoundedCornerShape(Filo.RadiusSm))
             .padding(horizontal = 7.dp),
         contentAlignment = Alignment.Center,
