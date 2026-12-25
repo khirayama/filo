@@ -96,7 +96,7 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
     try {
       for (let hop = 0; hop <= maxRedirects; hop++) {
         const response = await fetch(current.toString(), {
-          headers: { "User-Agent": "FiloBot/1.0 (+https://filo.app)", ...headers },
+          headers: { "User-Agent": "FiloBot/1.0 (+https://filoreader.app)", ...headers },
           redirect: "manual",
           signal: controller.signal,
         });
