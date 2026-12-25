@@ -85,4 +85,11 @@ describe("URLs stored by a feed fetch", () => {
     await fetchWith(item(new Date(Date.now() - 60_000)));
     expect(date()).toEqual(first);
   });
+
+  it("resumes a paused feed when a new subscriber's first fetch succeeds", async () => {
+    t.exec("UPDATE feeds SET status = 'paused' WHERE id = ?", feedId);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(rss("", ""), { status: 200 })));
+    await runFetchFeed({ DB: t.db } as unknown as Env, feedId, "initial");
+    expect(t.rows("SELECT status FROM feeds WHERE id = ?", feedId)).toEqual([{ status: "active" }]);
+  });
 });

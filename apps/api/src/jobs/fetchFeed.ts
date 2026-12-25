@@ -398,7 +398,7 @@ export async function runFetchFeed(
     await settleFetchJobs(env.DB, feedId, "failed", { finishedAt: nowIso(), lastError: "feed not found" });
     return;
   }
-  // paused feeds are skipped for refresh, but user-driven initial retry is allowed
+  // paused feeds are skipped for refresh, but user-driven fetches are allowed
   if (feed.status === "paused" && reason === "refresh") {
     await settleFetchJobs(env.DB, feedId, "failed", { finishedAt: nowIso(), lastError: "feed is paused" });
     return;
@@ -406,9 +406,9 @@ export async function runFetchFeed(
 
   await settleFetchJobs(env.DB, feedId, "running", { startedAt: nowIso() });
 
-  // user-driven one-shot recovery reactivates a paused feed on success
+  // Only user-driven fetches reach a paused feed, and a success reactivates it.
   const reactivateIfRecovering = async (now: string) => {
-    if (feed.status !== "paused" || (reason !== "retry_initial" && reason !== "manual_recovery")) return;
+    if (feed.status !== "paused") return;
     await env.DB.prepare("UPDATE feeds SET status = 'active', updated_at = ? WHERE id = ?").bind(now, feedId).run();
   };
 
