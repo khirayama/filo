@@ -58,6 +58,12 @@ describe("URLs stored by a feed fetch", () => {
     expect(articleUrls()).toEqual(["https://example.com/blog/posts/a", null]);
   });
 
+  it("gives the newest item of a feed the highest id", async () => {
+    await fetchWith(rss("", "<item><guid>new</guid></item><item><guid>old</guid></item>"));
+    expect(t.rows<{ guid: string }>("SELECT guid FROM articles ORDER BY id DESC").map((row) => row.guid))
+      .toEqual(["new", "old"]);
+  });
+
   it("recognizes an article without a guid by its normalized URL", async () => {
     const urls = () => t.rows("SELECT id, dedupe_key FROM articles");
     await fetchWith(rss("", "<item><title>A</title><link>http://example.com/a/?utm_source=rss</link></item>"));

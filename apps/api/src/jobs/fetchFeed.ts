@@ -310,7 +310,9 @@ async function ingestArticles(
 
   const updates: D1PreparedStatement[] = [];
   const inserts: D1PreparedStatement[] = [];
-  for (const item of prepared) {
+  // Feeds list the newest item first. Insert the oldest first so ids follow
+  // publication: lists break ties between equal dates by the higher id.
+  for (const item of prepared.reverse()) {
     const current = existing.get(item.dedupeKey) ?? (item.legacyKey ? existing.get(item.legacyKey) : undefined);
     if (current !== undefined) {
       if (!articleChanged(current, item)) continue;
