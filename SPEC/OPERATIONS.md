@@ -209,6 +209,8 @@ publisher 尊重ルール:
 
 ## Security
 
+- 認証はメールアドレスとパスワードのみとし、OAuth は対象外とする。サインアップ時のメールアドレス確認は行わず、Resend はパスワードリセットメールの配送にだけ使う
+- Web は Better Auth の Cookie session、iOS / Android / Browser Extension は bearer token を使う。どちらも有効期限は `90` 日で、前回の更新から `24` 時間以上たった利用時に延長する
 - 全 user endpoint は Better Auth session または bearer token を必須とする
 - admin endpoint は `ADMIN_BETTER_AUTH_USER_IDS` に含まれる Better Auth user id のみ許可する
 - `/api/v1/status` も他の user endpoint と同じく user auth を必須とする（定期更新は Worker の cron trigger が DB を直接参照する）
