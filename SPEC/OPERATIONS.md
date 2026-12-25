@@ -90,7 +90,7 @@ feed fetch:
   - 最新記事からの経過時間の半分を下限として併用する（更新が途絶えた feed を旧ペースで叩き続けない。朝にまとめて投稿する feed が終日 `60m` で叩かれるのも同時に防ぐ）
   - `published_at` を持つ記事が `4` 件未満でペースを判定できない場合のみ、`success` は `now+60m`、`not_modified` は `now+120m` にフォールバックする
 - `error` の `next_fetch_after` backoff は `60m -> 360m -> 1440m`
-- `3` 回連続 `error` で `feeds.status=paused` に遷移し、利用者の単体更新（`POST /status/refresh/{feedId}`）か admin が戻すまで一括 refresh の対象から外れる
+- `3` 回連続 `error` で `feeds.status=paused` に遷移し、利用者の単体更新（`POST /status/refresh/{feedId}`）、購読の初回取得（リトライを含む）の成功、または admin が戻すまで一括 refresh の対象から外れる
 - `feedHealthStatus`: `paused` は `feeds.status=paused`、`stale` は `last_success_fetched_at` が `72h` を超過した active feed、`healthy` はそれ以外
 - `feed_fetch_states` 未作成または `last_success_fetched_at IS NULL` の新規購読は、`initial_fetch_status=fetching` の間 `healthy` として扱う
 - `stale` は更新異常の断定ではなく「しばらく更新がない」通知として扱い、user-facing copy もそれに合わせる
@@ -158,6 +158,8 @@ cron（毎時）は due な active feed の refresh、失敗した account delet
 - `feedId` 単位で実行する。1 メッセージがその feed を待つ全ユーザーの行を確定させる
 - `http_etag` / `http_last_modified` による条件付き fetch を行う
 - 新着記事は `feed_id + dedupe_key` で upsert する
+- 応答の文字コードは BOM、`Content-Type`、XML 宣言または HTML の meta の順に判定し、判定できなければ UTF-8 とする
+- favicon の確認は、未取得のとき、サイト URL が変わったとき、その UTC 日で最初の fetch のときだけ行う
 - 成功・not_modified・失敗を `feed_fetch_logs` と `feed_fetch_states` に記録する
 - `error` 時のみ `consecutive_failures += 1`。`success` と `not_modified` は成功扱いで `0` に reset する
 - `POST /status/refresh` の `force=true` は `next_fetch_after` を無視するが、`paused` feed は対象にしない
