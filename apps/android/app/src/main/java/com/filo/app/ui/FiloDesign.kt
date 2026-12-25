@@ -190,11 +190,30 @@ object Filo {
     val ControlHeight = 36.dp
     val ControlHeightSm = 28.dp
     val HeaderHeight = 52.dp
-    val DesktopHeaderHeight = 56.dp
     val Gutter = 16.dp
     val DesktopGutter = 24.dp
     // Touch screens get the web's `pointer: coarse` minimum for icon buttons.
     val TouchTarget = 40.dp
+
+    // Sidebar: five base knobs with the web's `pointer: coarse` values
+    // (`--sb-*`). Everything below them is derived, so changing SbRow rescales
+    // the sidebar and the wide-screen header without misaligning them.
+    val SidebarWidth = 280.dp
+    val SbPad = 8.dp
+    val SbIcon = 16.dp
+    val SbGap = 8.dp
+    val SbRow = 44.dp
+    val SbRadius = RadiusSm
+
+    val SbInset = (SbRow - SbIcon) / 2
+    val SbText = SbInset + SbIcon + SbGap
+    val SbBand = SbRow + SbPad * 2
+    val SbNudge = SbIcon / 16
+    val SbSection = SbRow / 2
+    val SbLabel = SbRow - SbPad
+
+    // The header sits beside the sidebar's, on the same midline.
+    val DesktopHeaderHeight = SbBand
 }
 
 @Composable

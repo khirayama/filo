@@ -751,7 +751,7 @@ private fun RssNavigation(
                     Row(Modifier.fillMaxSize()) {
                         Box(
                             Modifier
-                                .width(280.dp)
+                                .width(Filo.SidebarWidth)
                                 .fillMaxSize()
                                 .background(Filo.colors.sidebar)
                                 .drawBehind {
@@ -760,8 +760,7 @@ private fun RssNavigation(
                                         topLeft = Offset(size.width - 1.dp.toPx(), 0f),
                                         size = size.copy(width = 1.dp.toPx()),
                                     )
-                                }
-                                .padding(12.dp),
+                                },
                         ) { sidebar(null) }
                         Box(Modifier.weight(1f)) { navContent() }
                     }
