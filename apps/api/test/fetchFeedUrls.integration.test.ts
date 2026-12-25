@@ -73,4 +73,16 @@ describe("URLs stored by a feed fetch", () => {
     await fetchWith(rss("", "<item><title>A</title><link>https://example.com/a/</link></item>"));
     expect(urls()).toEqual([{ id: 1, dedupe_key: "url:https://example.com/a" }]);
   });
+
+  it("dates an article from the future by its fetch time", async () => {
+    const date = () => t.rows<{ published_at: string; fetched_at: string }>("SELECT published_at, fetched_at FROM articles")[0]!;
+    const item = (pubDate: Date) => rss("", `<item><guid>a</guid><pubDate>${pubDate.toUTCString()}</pubDate></item>`);
+    await fetchWith(item(new Date(Date.now() + 86_400_000)));
+    const first = date();
+    expect(first.published_at).toBe(first.fetched_at);
+    // Still so on later fetches, before and after the announced date.
+    await fetchWith(item(new Date(Date.now() + 86_400_000)));
+    await fetchWith(item(new Date(Date.now() - 60_000)));
+    expect(date()).toEqual(first);
+  });
 });

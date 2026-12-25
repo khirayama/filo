@@ -228,6 +228,7 @@ interface ExistingArticle {
   rss_content_html: string | null;
   canonical_url: string | null;
   published_at: string | null;
+  fetched_at: string;
   source_language: string | null;
 }
 
@@ -292,7 +293,7 @@ async function ingestArticles(
     lookupStatements.push(
       env.DB.prepare(
         `SELECT id, dedupe_key, title, author, rss_summary, rss_content_html,
-                canonical_url, published_at, source_language
+                canonical_url, published_at, fetched_at, source_language
          FROM articles
          WHERE feed_id = ? AND dedupe_key IN (${placeholders})`,
       ).bind(feedId, ...chunk),
@@ -314,6 +315,10 @@ async function ingestArticles(
   // publication: lists break ties between equal dates by the higher id.
   for (const item of prepared.reverse()) {
     const current = existing.get(item.dedupeKey) ?? (item.legacyKey ? existing.get(item.legacyKey) : undefined);
+    // A date in the future would pin the article to the top of the list, so the
+    // fetch time stands in for it, and stays once the date has passed.
+    if (item.publishedAt !== null && item.publishedAt > now) item.publishedAt = current ? null : now;
+    if (current !== undefined && current.published_at === current.fetched_at) item.publishedAt = null;
     if (current !== undefined) {
       if (!articleChanged(current, item)) continue;
       updates.push(
