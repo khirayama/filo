@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -322,7 +323,8 @@ fun FiloHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = if (lead == HeaderLead.None) 0.dp else 8.dp),
+                .padding(start = if (lead == HeaderLead.None) 0.dp else 8.dp)
+                .semantics { heading() },
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -719,7 +721,7 @@ fun FiloSectionTitle(title: String, danger: Boolean = false) {
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         color = if (danger) Filo.colors.danger else Filo.colors.muted,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp).semantics { heading() },
     )
 }
 
