@@ -39,6 +39,7 @@ user-owned（アカウント削除で消える）:
 | `user_unread_counts` | user 単位のリーディングリスト未読数キャッシュ |
 | `feed_jobs` | ユーザーが要求した feed 取得ジョブの現在状態 |
 | `opml_import_jobs` | OPML import の非同期処理状態 |
+| `api_tokens` | MCP 用 API トークンの SHA-256 と名前。トークンの値は保存しない |
 
 shared（ユーザー間で共有。アカウント削除でも消さない）:
 
@@ -46,7 +47,7 @@ shared（ユーザー間で共有。アカウント削除でも消さない）:
 | --- | --- |
 | `feeds` | RSS/Atom の取得元。宣言言語 `language` と記事件数キャッシュ `article_count` を含む |
 | `articles` | feed 配下の記事実体。`source_language` を含む |
-| `article_contents` | 本文抽出結果（リーディングパート専用） |
+| `article_contents` | 本文抽出結果（リーディングパートと MCP 用） |
 | `feed_fetch_states` / `feed_fetch_logs` | 取得の現在状態と履歴 |
 
 account deletion 専用:
@@ -110,7 +111,7 @@ account deletion 専用:
 - `article_contents` は記事ごとに 1:1 で抽出された本文を保持する（`article_id` が PK）。失敗時もレコードを保持して再試行可能にする
 - **行の存在それ自体が「抽出を要求済み」を意味する。** `pending` はジョブが実行中であることを表すので、抽出以外の目的でこの行を作ってはならない（作ると重複起動抑止が誤作動し、抽出が永久に始まらない）
 - `article_contents.status` は `pending -> ready | error` を基本とし、retry 時のみ `error -> pending` を許可する
-- `article_contents` はリーディングパートのための本文抽出結果であり、ユーザーの明示操作を起点に on-demand で生成する
+- `article_contents` はリーディングパートのための本文抽出結果であり、ユーザーの明示操作（読み上げ、記事の保存）または MCP の `get_article_content` を起点に on-demand で生成する
 - `article_contents` は可視ページからの抽出が失敗したときの fallback 専用であり、読み上げの第一経路ではない（`SPEC/APP.md` の読み上げ規則）。最終利用から 7 日を過ぎた行は削除してよい
 - article metadata 更新だけでは既存 `article_contents` を自動 invalidation しない。`article_contents` は stale 許容の shared cache とする
 
@@ -171,7 +172,7 @@ account deletion 専用:
 
 ## Data Retention
 
-- user-owned data: `users` `user_settings` `subscriptions` `tags` `subscription_tags` `article_read_states` `article_user_collections` `feed_read_cursors` `subscription_unread_counts` `user_unread_counts` `feed_jobs` `opml_import_jobs`
+- user-owned data: `users` `user_settings` `subscriptions` `tags` `subscription_tags` `article_read_states` `article_user_collections` `feed_read_cursors` `subscription_unread_counts` `user_unread_counts` `feed_jobs` `opml_import_jobs` `api_tokens`
 - shared data: `feeds` `articles` `article_contents` `feed_fetch_states` `feed_fetch_logs`
 
 アカウント削除は user-owned data のみを削除する。shared data は削除しない。

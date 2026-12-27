@@ -19,6 +19,8 @@ Content-Type: `application/json`
 - [Article Contents (リーディングパート内部用)](#article-contents-リーディングパート内部用)
 - [Article User State](#article-user-state)
 - [OPML](#opml)
+- [API Tokens](#api-tokens)
+- [MCP](#mcp)
 - [Account](#account)
 - [Status & Manual Operations](#status--manual-operations)
 - [Admin Feeds](#admin-feeds)
@@ -33,7 +35,7 @@ Content-Type: `application/json`
 - client は `X-Request-Id` を任意で送信してよく、server は request ごとに `requestId` を確定し response header `X-Request-Id` で返す
 - response header は `Cache-Control: no-store` を基本とする
 - request body、query、path parameter は schema validation を行い、失敗時は `validation_error` を返す
-- user endpoint は Better Auth session 必須、admin endpoint は Better Auth session と admin 判定を必須とする
+- user endpoint は Better Auth session 必須、admin endpoint は Better Auth session と admin 判定を必須とする。API トークンは [`/mcp`](#mcp) だけで使え、`/api/v1` では使えない
 - path id は current user の所有または参照権限を必ず検証する
 - rate limit は IP、認証 user、route を組み合わせて適用し、超過時は `rate_limited` を返す
 - 非同期 job を投入する `POST` は重複送信に耐える冪等実装とする
@@ -475,7 +477,7 @@ the same effective read-state rules as `GET /api/v1/articles?read=false`.
 
 ## Article Contents (リーディングパート内部用)
 
-本文抽出はリーディングパートのためだけに行う。RSSリーダーパートの一覧・詳細では本文を扱わず、翻訳のエンドポイントは持たない(翻訳は各プラットフォーム / ブラウザの翻訳機能に委ねる)。
+本文抽出はリーディングパートと、MCP の `get_article_content` のためだけに行う。RSSリーダーパートの一覧・詳細では本文を扱わず、翻訳のエンドポイントは持たない(翻訳は各プラットフォーム / ブラウザの翻訳機能に委ねる)。
 
 ### POST /api/v1/articles/{articleId}/content
 
@@ -566,6 +568,61 @@ the same effective read-state rules as `GET /api/v1/articles?read=false`.
 - exports feed title and feed URL
 - subscription に `customTitle` がある場合はそれを outline title に優先して使う
 - subscription tags は OPML category / folder metadata として出力する
+
+## API Tokens
+
+AI ツールなどの外部プログラムが [MCP](#mcp) を呼ぶためのトークン。ユーザーが設定画面で発行・削除する。有効期限と権限範囲は持たず、削除、パスワードの再設定、アカウント削除の受付で使えなくなる。
+
+### GET /api/v1/api-tokens
+
+- 発行済みのトークンを新しい順に返す: `[{ id, name, createdAt }]`。トークンの値は返さない
+
+### POST /api/v1/api-tokens
+
+- request: `{ name?: string }`。前後の空白を除いて最大 50 文字。省略時は空文字
+- トークンは `filo_` に 32 文字の乱数を付けた文字列。server は SHA-256 だけを保存するため、値を返すのはこの response の 1 回だけ
+- `setupExamples` は AI ツールごとの設定例で、トークンを埋め込んで返す。client はそのまま表示し、`location` が `null` のものは端末で実行するコマンドとして示す
+
+```json
+{
+  "data": {
+    "id": 1,
+    "name": "Claude Code",
+    "createdAt": "2026-12-27T00:00:00.000Z",
+    "token": "filo_...",
+    "endpoint": "https://api.filoreader.app/mcp",
+    "setupExamples": [
+      { "name": "Codex", "location": "~/.codex/config.toml", "snippet": "..." }
+    ]
+  }
+}
+```
+
+### DELETE /api/v1/api-tokens/{tokenId}
+
+- トークンを削除する。以後そのトークンの要求は `401` になる
+
+## MCP
+
+### POST /mcp
+
+- Model Context Protocol の Streamable HTTP。セッションは持たず、要求ごとに完結する
+- `Authorization: Bearer <API トークン>` を必須とする。トークンが無い、または無効なら `401` と `WWW-Authenticate: Bearer` を返す。Better Auth の session では使えない
+- rate limit は IP ごとに適用し、トークンの照合より先に判定する。request body は最大 `1MB`
+- ツールは `/api/v1` と同じ route を server 内で呼ぶため、検証・権限・未読数の扱いは各 endpoint に従う。失敗はツールの結果（`isError: true` と説明文）で返す
+
+| ツール | 内容 |
+| --- | --- |
+| `list_subscriptions` | 購読とタグ、未読数 |
+| `list_articles` | 記事一覧。購読・タグ・リーディングリスト・ブックマーク・既読状態で絞り込む。最初のページに `latestArticleId` を含む |
+| `get_article_content` | 記事の本文。未抽出なら抽出を要求して `pending` を返す。最大 10 万文字で、超えた分は切り `truncated: true` とする |
+| `update_article` | 既読、リーディングリスト、ブックマークの変更 |
+| `mark_all_read` | `upToArticleId` までの一括既読（全体、購読、タグ） |
+| `save_article` | URL をリーディングリストへ保存 |
+| `add_subscription` | フィードの購読 |
+
+- 購読解除、タグや設定の変更、OPML、アカウントの操作はツールとして提供しない
+- 記事の閲覧や一覧取得では既読にしない
 
 ## Account
 

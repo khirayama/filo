@@ -35,7 +35,7 @@ Bindings（`wrangler.jsonc`）:
 
 - `DB`: D1 database `filo-db`
 - `JOBS`: Queue `filo-jobs`（feed fetch、本文抽出、OPML import、account deletion）
-- `API_RATE_LIMITER`: API route ごとに IP と authenticated user を組み合わせて 120 requests / 60 seconds
+- `API_RATE_LIMITER`: API route ごとに IP と authenticated user を組み合わせて 120 requests / 60 seconds。`/mcp` は IP ごと
 - `AUTH_RATE_LIMITER`: Better Auth route ごとに IP を使って 30 requests / 60 seconds
 
 Vars（`wrangler.jsonc`）:
@@ -141,6 +141,7 @@ iOS → Android の順に配布する。途中で失敗した場合は、失敗�
 - スキーマ変更は新しい migration ファイルを追加して行う
 - D1 の破壊的 migration と対応 Worker は一括適用し、旧 Worker への rollback は行わず forward-fix を優先する
 - migration 0019（導出カウンターの trigger）は、アプリ側でカウンターを加算しなくなった Worker を deploy した後に適用する。適用時の全件再構築が、deploy から適用までの間の差分も吸収する
+- migration 0022（API トークン）は Worker の deploy より先に適用する。パスワード再設定も `api_tokens` を参照するため、先に Worker を出すと再設定が失敗する
 - DB schema を変更しない deploy に失敗した場合は直前の Worker version へ rollback する
 - deploy 後に `/api/v1/health`、`/api/v1/settings`、`/api/v1/subscriptions`、`/api/v1/articles`、`/api/v1/status` の疎通を確認する
 
@@ -168,7 +169,7 @@ cron（毎時）は due な active feed の refresh、失敗または 10 分以�
 
 ### 本文抽出
 
-リーディングパート専用の on-demand 処理で、RSS リーダーの管理 UI からは起動しない。読み上げの第一経路はクライアント側の可視 DOM 抽出であり、このサーバー抽出は fallback として使う（`SPEC/APP.md` の読み上げ規則）。
+リーディングパートと MCP の `get_article_content` のための on-demand 処理で、RSS リーダーの管理 UI からは起動しない。読み上げの第一経路はクライアント側の可視 DOM 抽出であり、このサーバー抽出は fallback として使う（`SPEC/APP.md` の読み上げ規則）。
 
 - `POST /api/v1/articles/{articleId}/content` で起動する
 - `article_contents` の行の存在自体が「抽出を要求済み」を意味する。`pending` 行があれば重複 job を作らない
@@ -212,6 +213,8 @@ publisher 尊重ルール:
 - 認証はメールアドレスとパスワードのみとし、OAuth は対象外とする。サインアップ時のメールアドレス確認は行わず、Resend はパスワードリセットメールの配送にだけ使う
 - Web は Better Auth の Cookie session、iOS / Android / Browser Extension は bearer token を使う。どちらも有効期限は `90` 日で、前回の更新から `24` 時間以上たった利用時に延長する
 - 全 user endpoint は Better Auth session または bearer token を必須とする
+- `/mcp` は設定画面で発行した API トークンだけを受け付ける。server は SHA-256 だけを保存し、削除、パスワード再設定、アカウント削除の受付で失効させる。漏えい時は該当トークンを削除すればよく、`/api/v1` へは影響しない
+- production の API は、Python 標準の `urllib` の既定 User-Agent（`Python-urllib/*`）に Cloudflare が `403` を返す。このクライアントから `/mcp` を呼ぶ場合は User-Agent を指定する
 - admin endpoint は `ADMIN_BETTER_AUTH_USER_IDS` に含まれる Better Auth user id のみ許可する
 - `/api/v1/status` も他の user endpoint と同じく user auth を必須とする（定期更新は Worker の cron trigger が DB を直接参照する）
 - `/api/v1/account/deletion-status` のみ、有効な `deletionToken` で Better Auth session なしに参照できる
@@ -223,7 +226,7 @@ publisher 尊重ルール:
 
 ## Data Retention
 
-- user-owned data: `users` `user_settings` `subscriptions` `tags` `subscription_tags` `article_read_states` `article_user_collections` `feed_read_cursors` `subscription_unread_counts` `user_unread_counts` `feed_jobs` `opml_import_jobs`
+- user-owned data: `users` `user_settings` `subscriptions` `tags` `subscription_tags` `article_read_states` `article_user_collections` `feed_read_cursors` `subscription_unread_counts` `user_unread_counts` `feed_jobs` `opml_import_jobs` `api_tokens`
 - shared data: `feeds` `articles` `article_contents` `feed_fetch_states` `feed_fetch_logs`
 
 アカウント削除は user-owned data のみを削除する。shared data は削除しない。
