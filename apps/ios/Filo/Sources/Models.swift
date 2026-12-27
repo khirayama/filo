@@ -172,6 +172,28 @@ struct OpmlImportJob: Codable, Hashable {
     var failures: [Failure]?
 }
 
+struct ApiToken: Codable, Hashable, Identifiable {
+    var id: Int
+    var name: String
+    var createdAt: String
+}
+
+// The token itself is only in the response that creates it.
+struct CreatedApiToken: Codable, Hashable {
+    struct SetupExample: Codable, Hashable {
+        var name: String
+        var location: String?
+        var snippet: String
+    }
+
+    var id: Int
+    var name: String
+    var createdAt: String
+    var token: String
+    var endpoint: String
+    var setupExamples: [SetupExample]
+}
+
 struct DeletionAccepted: Codable, Hashable {
     var status: String
     var deletionToken: String
@@ -305,6 +327,15 @@ enum DateFormatting {
         if hours < 24 { return "\(hours)\(labels.h)" }
         let days = hours / 24
         if days < 7 { return "\(days)\(labels.d)" }
+        return date.formatted(
+            .dateTime.year().month(.abbreviated).day()
+                .locale(Locale(identifier: language == "zh" ? "zh-Hans" : language))
+        )
+    }
+
+    static func date(_ value: String?) -> String {
+        guard let date = parse(value) else { return "" }
+        let language = UserDefaults.standard.string(forKey: "filo:language") ?? "ja"
         return date.formatted(
             .dateTime.year().month(.abbreviated).day()
                 .locale(Locale(identifier: language == "zh" ? "zh-Hans" : language))

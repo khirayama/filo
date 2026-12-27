@@ -6,6 +6,7 @@ struct SettingsScreen: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var importJob: OpmlImportJob?
+    @State private var createdToken: CreatedApiToken?
     @State private var showImporter = false
     @State private var exportedFileURL: URL?
     @State private var showDeleteConfirm = false
@@ -34,6 +35,7 @@ struct SettingsScreen: View {
                         displaySection(settings)
                         translationSection(settings)
                         opmlSection
+                        ApiTokensSection(created: $createdToken)
                         section("セッション") {
                             FiloCardRow {
                                 FiloButton("サインアウト") { BetterAuth.shared.signOut() }

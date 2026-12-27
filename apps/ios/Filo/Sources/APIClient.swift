@@ -401,6 +401,20 @@ final class APIClient: Sendable {
         try await request("GET", "/api/v1/opml/export")
     }
 
+    // MARK: API tokens
+
+    func listApiTokens() async throws -> [ApiToken] {
+        try await get("/api/v1/api-tokens")
+    }
+
+    func createApiToken(name: String) async throws -> CreatedApiToken {
+        try await send("POST", "/api/v1/api-tokens", json: ["name": name])
+    }
+
+    func deleteApiToken(_ id: Int) async throws {
+        try await sendIgnoringResponse("DELETE", "/api/v1/api-tokens/\(id)")
+    }
+
     // MARK: Account
 
     func deleteAccount() async throws -> DeletionAccepted {
