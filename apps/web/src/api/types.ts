@@ -120,6 +120,19 @@ export interface ListMeta {
   nextCursor: string | null;
 }
 
+export interface ApiToken {
+  id: number;
+  name: string;
+  createdAt: string;
+}
+
+// The token itself is only in the response that creates it.
+export interface CreatedApiToken extends ApiToken {
+  token: string;
+  endpoint: string;
+  setupExamples: Array<{ name: string; location: string | null; snippet: string }>;
+}
+
 export interface OpmlImportJob {
   jobId: string;
   status: "pending" | "running" | "completed" | "failed";

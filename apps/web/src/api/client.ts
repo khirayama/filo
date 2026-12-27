@@ -1,8 +1,10 @@
 import type {
+  ApiToken,
   ArticleListFilters,
   ArticleListItem,
   ArticleUserState,
   BootstrapData,
+  CreatedApiToken,
   RefreshResult,
   DeletionAccepted,
   DeletionStatus,
@@ -303,6 +305,12 @@ export function createApiClient(cacheScope = "default") {
       const response = await fetchApi("GET", "/api/v1/opml/export");
       if (!response.ok) throw new ApiRequestError(response.status, "internal_error", "Export failed");
       return response.blob();
+    },
+
+    getApiTokens: async () => (await get<ApiToken[]>("/api/v1/api-tokens")).data,
+    createApiToken: async (name: string) => (await send<CreatedApiToken>("POST", "/api/v1/api-tokens", { name })).data,
+    deleteApiToken: async (id: number) => {
+      await send("DELETE", `/api/v1/api-tokens/${id}`);
     },
 
     deleteAccount: async () => (await send<DeletionAccepted>("DELETE", "/api/v1/account")).data,

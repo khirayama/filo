@@ -789,6 +789,24 @@ button.fl-nav-row {
   line-height: 1.5;
 }
 
+.fl-card-row--column {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fl-code {
+  background: var(--fl-hover);
+  border-radius: var(--fl-radius);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+}
+
 @media (max-width: 599px) {
   .fl-card-row--stack {
     align-items: stretch;

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../api/useApi";
-import type { OpmlImportJob, Settings } from "../api/types";
+import type { CreatedApiToken, OpmlImportJob, Settings } from "../api/types";
+import { ApiTokens } from "../components/ApiTokens";
 import { AppShell } from "../components/AppShell";
 import { useAppData } from "../components/AppDataContext";
 import { useDialogs } from "../components/Dialogs";
@@ -26,6 +27,7 @@ export function SettingsPage() {
   const { confirm } = useDialogs();
   const [error, setError] = useState<string | null>(null);
   const [importJob, setImportJob] = useState<OpmlImportJob | null>(null);
+  const [createdToken, setCreatedToken] = useState<CreatedApiToken | null>(null);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pollRef = useRef<number | null>(null);
@@ -253,6 +255,10 @@ export function SettingsPage() {
                     )}
                   </div>
                 ) : null}
+              </SettingSection>
+
+              <SettingSection title={t("APIトークン")}>
+                <ApiTokens created={createdToken} onCreatedChange={setCreatedToken} />
               </SettingSection>
 
               <SettingSection title={t("セッション")}>
