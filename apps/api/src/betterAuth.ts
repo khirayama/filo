@@ -45,6 +45,11 @@ export function createBetterAuth(env: Env) {
       requireEmailVerification: false,
       // Someone who resets a password may be locking out whoever knew the old one.
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: async ({ user }) => {
+        await env.DB.prepare("DELETE FROM api_tokens WHERE user_id = (SELECT id FROM users WHERE auth_user_id = ?)")
+          .bind(user.id)
+          .run();
+      },
       sendResetPassword: async ({ user, url }) => { await send(user.email, "Filo password reset", url); },
     },
   });

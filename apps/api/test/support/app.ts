@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Env, JobMessage } from "../../src/env";
 import type { AppContext } from "../../src/lib/auth";
 import { ApiError } from "../../src/lib/errors";
+import { apiTokenRoutes } from "../../src/routes/apiTokens";
 import { articleRoutes } from "../../src/routes/articles";
 import { bootstrapRoutes } from "../../src/routes/bootstrap";
 import { settingsRoutes } from "../../src/routes/settings";
@@ -68,6 +69,7 @@ export function createClient(t: TestD1, user: TestUser) {
     c.set("user", { id: user.id, authUserId: `auth-${user.id}`, isAdmin: false });
     await next();
   });
+  app.route("/api-tokens", apiTokenRoutes);
   app.route("/articles", articleRoutes);
   app.route("/bootstrap", bootstrapRoutes);
   app.route("/settings", settingsRoutes);

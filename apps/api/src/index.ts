@@ -11,8 +11,10 @@ import { resolveCorsOrigin } from "./lib/origin";
 import { enforceRateLimit, rateLimitRoute } from "./lib/rateLimit";
 import { nowIso } from "./lib/util";
 import { createBetterAuth } from "./betterAuth";
+import { handleMcp } from "./mcp";
 import { accountRoutes } from "./routes/account";
 import { adminRoutes } from "./routes/admin";
+import { apiTokenRoutes } from "./routes/apiTokens";
 import { articleRoutes } from "./routes/articles";
 import { bootstrapRoutes } from "./routes/bootstrap";
 import { contentRoutes } from "./routes/content";
@@ -96,6 +98,9 @@ app.on(["GET", "POST"], "/api/auth/*", async (c) => {
   return auth.handler(c.req.raw);
 });
 
+// AI tools authenticate with an API token, which no other route accepts.
+app.all("/mcp", handleMcp);
+
 // account deletion-status accepts a deletionToken without an active session
 app.route("/api/v1/account", accountRoutes);
 
@@ -111,6 +116,7 @@ authed.route("/articles", articleRoutes);
 authed.route("/articles", contentRoutes);
 authed.route("/opml", opmlRoutes);
 authed.route("/status", statusRoutes);
+authed.route("/api-tokens", apiTokenRoutes);
 
 const admin = new Hono<AppContext>();
 admin.use("*", requireUser, requireAdmin);
