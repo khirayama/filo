@@ -629,6 +629,85 @@ object AppStrings {
     )
 
     // Wording follows apps/web/src/lib/messages.ts (USABILITY_MESSAGES).
+    private val apiTokenTranslations = mapOf(
+        "en" to mapOf(
+            "APIトークン" to "API tokens",
+            "AIツールなどの外部プログラムから、MCPで購読・記事・リーディングリストを読み書きするためのトークンです。" to "Tokens that let AI tools and other programs read and update your subscriptions, articles and reading list over MCP.",
+            "トークンの名前" to "Token name",
+            "例: Claude Code" to "e.g. Claude Code",
+            "トークンを発行" to "Create token",
+            "発行中…" to "Creating…",
+            "このトークンは今だけ表示されます。コピーして安全な場所に保管してください。" to "This token is shown only now. Copy it and keep it somewhere safe.",
+            "トークン" to "Token",
+            "MCPエンドポイント" to "MCP endpoint",
+            "AIツールの設定例" to "Setup examples for AI tools",
+            "ターミナルで実行" to "Run in a terminal",
+            "コピーしました" to "Copied",
+            "発行済みのトークンはありません。" to "No tokens yet.",
+            "%sに発行" to "Created %s",
+            "名前なし" to "Unnamed",
+            "トークンを削除しますか？" to "Delete this token?",
+            "「%s」を使っている連携は使えなくなります。" to "Integrations using \"%s\" will stop working.",
+        ),
+        "zh" to mapOf(
+            "APIトークン" to "API 令牌",
+            "AIツールなどの外部プログラムから、MCPで購読・記事・リーディングリストを読み書きするためのトークンです。" to "用于让 AI 工具等外部程序通过 MCP 读取和更新你的订阅、文章和阅读列表的令牌。",
+            "トークンの名前" to "令牌名称",
+            "例: Claude Code" to "例如：Claude Code",
+            "トークンを発行" to "创建令牌",
+            "発行中…" to "正在创建…",
+            "このトークンは今だけ表示されます。コピーして安全な場所に保管してください。" to "此令牌仅在现在显示。请复制并妥善保管。",
+            "トークン" to "令牌",
+            "MCPエンドポイント" to "MCP 端点",
+            "AIツールの設定例" to "AI 工具配置示例",
+            "ターミナルで実行" to "在终端中运行",
+            "コピーしました" to "已复制",
+            "発行済みのトークンはありません。" to "还没有令牌。",
+            "%sに発行" to "创建于 %s",
+            "名前なし" to "未命名",
+            "トークンを削除しますか？" to "删除此令牌？",
+            "「%s」を使っている連携は使えなくなります。" to "使用“%s”的集成将无法继续使用。",
+        ),
+        "ko" to mapOf(
+            "APIトークン" to "API 토큰",
+            "AIツールなどの外部プログラムから、MCPで購読・記事・リーディングリストを読み書きするためのトークンです。" to "AI 도구 등 외부 프로그램이 MCP로 구독, 기사, 읽기 목록을 읽고 수정할 수 있게 하는 토큰입니다.",
+            "トークンの名前" to "토큰 이름",
+            "例: Claude Code" to "예: Claude Code",
+            "トークンを発行" to "토큰 발급",
+            "発行中…" to "발급 중…",
+            "このトークンは今だけ表示されます。コピーして安全な場所に保管してください。" to "이 토큰은 지금만 표시됩니다. 복사해서 안전한 곳에 보관하세요.",
+            "トークン" to "토큰",
+            "MCPエンドポイント" to "MCP 엔드포인트",
+            "AIツールの設定例" to "AI 도구 설정 예시",
+            "ターミナルで実行" to "터미널에서 실행",
+            "コピーしました" to "복사됨",
+            "発行済みのトークンはありません。" to "발급된 토큰이 없습니다.",
+            "%sに発行" to "%s에 발급",
+            "名前なし" to "이름 없음",
+            "トークンを削除しますか？" to "토큰을 삭제할까요?",
+            "「%s」を使っている連携は使えなくなります。" to "\"%s\"을(를) 사용하는 연동은 더 이상 작동하지 않습니다.",
+        ),
+        "es" to mapOf(
+            "APIトークン" to "Tokens de API",
+            "AIツールなどの外部プログラムから、MCPで購読・記事・リーディングリストを読み書きするためのトークンです。" to "Tokens que permiten a herramientas de IA y otros programas leer y actualizar tus suscripciones, artículos y lista de lectura mediante MCP.",
+            "トークンの名前" to "Nombre del token",
+            "例: Claude Code" to "p. ej., Claude Code",
+            "トークンを発行" to "Crear token",
+            "発行中…" to "Creando…",
+            "このトークンは今だけ表示されます。コピーして安全な場所に保管してください。" to "Este token solo se muestra ahora. Cópialo y guárdalo en un lugar seguro.",
+            "トークン" to "Token",
+            "MCPエンドポイント" to "Endpoint de MCP",
+            "AIツールの設定例" to "Ejemplos de configuración para herramientas de IA",
+            "ターミナルで実行" to "Ejecutar en un terminal",
+            "コピーしました" to "Copiado",
+            "発行済みのトークンはありません。" to "Aún no hay tokens.",
+            "%sに発行" to "Creado el %s",
+            "名前なし" to "Sin nombre",
+            "トークンを削除しますか？" to "¿Eliminar este token?",
+            "「%s」を使っている連携は使えなくなります。" to "Las integraciones que usan «%s» dejarán de funcionar.",
+        ),
+    )
+
     private val usabilityTranslations = mapOf(
         "en" to mapOf("「%s」の記事をすべて既読にしますか？" to "Mark all articles in \"%s\" as read?", "すべて" to "All", "既読の記事はありません。" to "No read articles.", "未読の記事はありません。" to "No unread articles.", "ブックマークした記事はありません。" to "No bookmarked articles.", "絞り込みを解除" to "Clear filter", "表示設定（絞り込み中）" to "Display settings (filtered)", "%d件のフィードを取得できませんでした。処理ステータスで確認できます。" to "%d feeds could not be fetched. See Status for details.", "更新を再開" to "Resume updates", "記事を見る" to "View articles", "%d件の既読記事を削除しました。" to "Removed %d read articles.", "削除できる既読記事はありません。" to "There are no read articles to remove.", "取得対象のフィードがありません。" to "There are no feeds to fetch."),
         "zh" to mapOf("「%s」の記事をすべて既読にしますか？" to "将“%s”的文章全部标记为已读？", "すべて" to "全部", "既読の記事はありません。" to "没有已读文章。", "未読の記事はありません。" to "没有未读文章。", "ブックマークした記事はありません。" to "没有收藏的文章。", "絞り込みを解除" to "清除筛选", "表示設定（絞り込み中）" to "显示设置（已筛选）", "%d件のフィードを取得できませんでした。処理ステータスで確認できます。" to "%d 个订阅源获取失败。可在处理状态中查看。", "更新を再開" to "恢复更新", "記事を見る" to "查看文章", "%d件の既読記事を削除しました。" to "已移除 %d 篇已读文章。", "削除できる既読記事はありません。" to "没有可移除的已读文章。", "取得対象のフィードがありません。" to "没有可获取的订阅源。"),
@@ -648,6 +727,7 @@ object AppStrings {
             ?: readingTranslations[language]?.get(source)
             ?: usabilityTranslations[language]?.get(source)
             ?: parityTranslations[language]?.get(source)
+            ?: apiTokenTranslations[language]?.get(source)
         if (localized != null) return localized
 
         // Japanese source strings are already the Japanese UI. Do not replace

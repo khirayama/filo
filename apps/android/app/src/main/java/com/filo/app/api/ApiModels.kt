@@ -120,6 +120,18 @@ data class OpmlImportJob(
     val failures: List<OpmlImportFailure> = emptyList(),
 )
 
+data class ApiToken(val id: Int, val name: String, val createdAt: String)
+
+/** The token itself is only in the response that creates it. */
+data class CreatedApiToken(
+    val info: ApiToken,
+    val token: String,
+    val endpoint: String,
+    val setupExamples: List<SetupExample>,
+) {
+    data class SetupExample(val name: String, val location: String?, val snippet: String)
+}
+
 data class DeletionAccepted(val status: String, val deletionToken: String)
 
 data class DeletionStatus(val status: String, val retryable: Boolean?)
@@ -377,3 +389,26 @@ internal fun parseOpmlJob(json: JSONObject): OpmlImportJob =
             }
         } ?: emptyList(),
     )
+
+fun parseApiToken(json: JSONObject): ApiToken = ApiToken(
+    id = json.getInt("id"),
+    name = json.optString("name"),
+    createdAt = json.optString("createdAt"),
+)
+
+fun parseCreatedApiToken(json: JSONObject): CreatedApiToken {
+    val examples = json.getJSONArray("setupExamples")
+    return CreatedApiToken(
+        info = parseApiToken(json),
+        token = json.getString("token"),
+        endpoint = json.getString("endpoint"),
+        setupExamples = List(examples.length()) { index ->
+            val example = examples.getJSONObject(index)
+            CreatedApiToken.SetupExample(
+                name = example.getString("name"),
+                location = example.optStringOrNull("location"),
+                snippet = example.getString("snippet"),
+            )
+        },
+    )
+}

@@ -35,6 +35,7 @@ import com.filo.app.LanguagePreference
 import com.filo.app.ThemePreference
 import com.filo.app.api.ApiClient
 import com.filo.app.api.ApiException
+import com.filo.app.api.CreatedApiToken
 import com.filo.app.api.ErrorMessages
 import com.filo.app.api.OpmlImportJob
 import com.filo.app.api.UserSettings
@@ -58,6 +59,7 @@ fun SettingsScreen(
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<AppText?>(null) }
     var importJob by remember { mutableStateOf<OpmlImportJob?>(null) }
+    var createdToken by remember { mutableStateOf<CreatedApiToken?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var exportedBytes by remember { mutableStateOf<ByteArray?>(null) }
 
@@ -313,6 +315,10 @@ fun SettingsScreen(
                 }
             }
 
+            SettingSection(tr("APIトークン")) {
+                ApiTokens(createdToken, { createdToken = it })
+            }
+
             SettingSection(tr("セッション")) {
                 SettingBlock { FiloButton(tr("サインアウト"), onSignOut) }
             }
@@ -385,7 +391,7 @@ private fun SettingSection(title: String, danger: Boolean = false, content: @Com
 }
 
 @Composable
-private fun SettingDivider() = FiloDivider()
+internal fun SettingDivider() = FiloDivider()
 
 // `inline` keeps the control beside the label (switches, small buttons). Other
 // rows stack the control under the label on phones and sit beside it on
@@ -438,7 +444,7 @@ private fun SettingRow(
 }
 
 @Composable
-private fun SettingBlock(content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingBlock(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()

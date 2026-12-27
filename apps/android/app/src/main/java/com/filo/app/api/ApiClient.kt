@@ -429,6 +429,22 @@ object ApiClient {
 
     suspend fun exportOpml(): ByteArray = request("GET", "/api/v1/opml/export").toByteArray(Charsets.UTF_8)
 
+    // API tokens
+
+    suspend fun listApiTokens(): List<ApiToken> {
+        val (data, _) = getList("/api/v1/api-tokens")
+        return List(data.length()) { parseApiToken(data.getJSONObject(it)) }
+    }
+
+    suspend fun createApiToken(name: String): CreatedApiToken =
+        parseCreatedApiToken(
+            JSONObject(sendJson("POST", "/api/v1/api-tokens", JSONObject().put("name", name))).getJSONObject("data"),
+        )
+
+    suspend fun deleteApiToken(id: Int) {
+        sendJson("DELETE", "/api/v1/api-tokens/$id")
+    }
+
     // Account
 
     suspend fun deleteAccount(): DeletionAccepted {
