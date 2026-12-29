@@ -1,5 +1,4 @@
 APP_ENV=development
-CURSOR_SECRET=local-dev-cursor-secret
 ADMIN_BETTER_AUTH_USER_IDS=
 BETTER_AUTH_SECRET=local-dev-better-auth-secret-change-me
 RESEND_API_KEY=re_your_resend_api_key

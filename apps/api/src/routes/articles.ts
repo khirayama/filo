@@ -495,7 +495,6 @@ export const articleRoutes = new Hono<AppContext>()
     });
   })
   .get("/", async (c) => {
-    const cursorSecret = c.env.CURSOR_SECRET ?? c.env.CURSOR_SIGNING_KEY;
     const user = c.get("user");
     let limit: number;
     try {
@@ -568,7 +567,7 @@ export const articleRoutes = new Hono<AppContext>()
     const cursorRaw = c.req.query("cursor");
     const cursor = cursorRaw === undefined
       ? undefined
-      : await decodeCursor(cursorSecret, sort, cursorRaw, readOrder);
+      : decodeCursor(sort, cursorRaw, readOrder);
 
     if (checkNew) {
       return c.json({ data: [], meta: { nextCursor: null, latestArticleId: await latestArticleId(c.env.DB, scope, read, afterId) } });
@@ -616,7 +615,7 @@ export const articleRoutes = new Hono<AppContext>()
     let nextCursor: string | null = null;
     if (hasMore && page.length > 0) {
       const last = page[page.length - 1]!;
-      nextCursor = await encodeCursor(cursorSecret, sort, {
+      nextCursor = encodeCursor(sort, {
         ts: sort === "fetched_at_desc" ? toIso(last.fetched_at) : toIso(last.published_at),
         id: last.id,
         r: last.is_read ? 1 : 0,

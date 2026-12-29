@@ -50,7 +50,6 @@ Secrets（`wrangler secret put`）:
 
 - `BETTER_AUTH_SECRET`: Better Auth の署名・暗号化用 secret
 - `RESEND_API_KEY`: パスワードリセットメール配送用の Resend API key
-- `CURSOR_SECRET`: pagination cursor の HMAC 鍵。旧環境との互換のため API は `CURSOR_SIGNING_KEY` も読みますが、新しく設定する場合はこちらを使います
 
 secret は Git にコミットしない。ローカルは `.dev.vars`（`.dev.vars.example` を複製）を使う。
 
@@ -107,7 +106,7 @@ npm run db:migrate:remote           # placeholder のままなら script が止�
 npm run deploy:production
 ```
 
-`BETTER_AUTH_SECRET`、`RESEND_API_KEY`、`CURSOR_SECRET` などCloudflare
+`BETTER_AUTH_SECRET`、`RESEND_API_KEY` などCloudflare
 ダッシュボードで管理するproduction固有の変数は、`npm run deploy:production`
 が `--keep-vars` を使って保持するため、production設定に登録した値を別途Gitへ保存しない。
 
@@ -222,7 +221,7 @@ publisher 尊重ルール:
 - retained article は `article_user_collections` に `reading_list` または `bookmark` membership がある場合のみ、未購読でも参照可能とする
 - feed discovery / feed fetch は SSRF 対策として private IP、localhost、link-local、`.internal` / `.local`、IPv6 loopback / link-local / unique-local を拒否する。redirect 後の URL にも同じ検査を行う
 - HTML 本文抽出結果と RSS HTML は表示時に sanitize する
-- pagination cursor は `CURSOR_SECRET` による HMAC で改ざんを検知する
+- pagination cursor は署名しない。次のページの開始位置だけを持ち、query は常にログイン中の user で絞るため、書き換えても他人のデータは読めない
 
 ## Data Retention
 

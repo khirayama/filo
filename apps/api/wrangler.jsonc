@@ -96,6 +96,4 @@
       }
     }
   }
-  // Secrets (set via `wrangler secret put`):
-  //   CURSOR_SECRET       - HMAC key for tamper-evident pagination cursors
 }

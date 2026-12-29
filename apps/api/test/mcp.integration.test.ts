@@ -50,7 +50,6 @@ async function callMcp(authorization: string | undefined, method: string, params
   const env = {
     DB: t.db,
     JOBS: { send: async (message: JobMessage) => void jobs.push(message), sendBatch: async () => {} },
-    CURSOR_SECRET: "test-cursor-secret",
     API_RATE_LIMITER: { limit: async () => ({ success: allowed }) },
   } as unknown as Env;
   return worker.fetch(new Request("http://localhost/mcp", {

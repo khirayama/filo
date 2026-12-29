@@ -7,33 +7,45 @@ import { buildOpml, parseOpml } from "../src/lib/opml";
 import { htmlToText, normalizeTagName, parseId, previewFrom } from "../src/lib/util";
 
 describe("cursor", () => {
-  it("round-trips and detects tampering", async () => {
-    const cursor = await encodeCursor("secret", "published_at_desc", { ts: "2026-05-10T22:00:00Z", id: 42, r: 0 });
-    const decoded = await decodeCursor("secret", "published_at_desc", cursor);
+  it("round-trips and rejects another sort", () => {
+    const cursor = encodeCursor("published_at_desc", { ts: "2026-05-10T22:00:00Z", id: 42, r: 0 });
+    const decoded = decodeCursor("published_at_desc", cursor);
     expect(decoded).toEqual({ ts: "2026-05-10T22:00:00Z", id: 42, r: 0 });
-    await expect(decodeCursor("secret", "fetched_at_desc", cursor)).rejects.toMatchObject({ code: "invalid_cursor" });
-    await expect(decodeCursor("other", "published_at_desc", cursor)).rejects.toMatchObject({ code: "invalid_cursor" });
-    await expect(decodeCursor("secret", "published_at_desc", `${cursor}x`)).rejects.toMatchObject({ code: "invalid_cursor" });
+    expect(() => decodeCursor("fetched_at_desc", cursor)).toThrow(expect.objectContaining({ code: "invalid_cursor" }));
   });
 
-  it("supports the null published_at tail", async () => {
-    const cursor = await encodeCursor("secret", "published_at_desc", { ts: null, id: 7, r: 1 });
-    expect(await decodeCursor("secret", "published_at_desc", cursor)).toEqual({ ts: null, id: 7, r: 1 });
+  it("still reads cursors issued with a signature", () => {
+    const cursor = encodeCursor("published_at_desc", { ts: "2026-05-10T22:00:00Z", id: 42, r: 0 });
+    expect(decodeCursor("published_at_desc", `${cursor}.c2lnbmF0dXJl`)).toEqual({ ts: "2026-05-10T22:00:00Z", id: 42, r: 0 });
   });
 
-  it("binds pagination cursors to the selected read order", async () => {
-    const cursor = await encodeCursor("secret", "published_at_desc", { ts: "2026-05-10T22:00:00Z", id: 42, r: 1 }, "read_first");
-    await expect(decodeCursor("secret", "published_at_desc", cursor, "read_first")).resolves.toEqual({
+  it("rejects malformed cursors", () => {
+    const valid = { s: "published_at_desc", o: "unread_first", ts: "2026-05-10T22:00:00Z", id: 42, r: 0 };
+    const raw = ["", "%%%", btoa("not json"), btoa("null"), btoa("[]")];
+    const broken = [{ ts: "yesterday" }, { ts: {} }, { id: "42" }, { id: 1.5 }, { r: 2 }].map((change) => btoa(JSON.stringify({ ...valid, ...change })));
+    for (const cursor of [...raw, ...broken]) {
+      expect(() => decodeCursor("published_at_desc", cursor), cursor).toThrow(expect.objectContaining({ code: "invalid_cursor" }));
+    }
+  });
+
+  it("supports the null published_at tail", () => {
+    const cursor = encodeCursor("published_at_desc", { ts: null, id: 7, r: 1 });
+    expect(decodeCursor("published_at_desc", cursor)).toEqual({ ts: null, id: 7, r: 1 });
+  });
+
+  it("binds pagination cursors to the selected read order", () => {
+    const cursor = encodeCursor("published_at_desc", { ts: "2026-05-10T22:00:00Z", id: 42, r: 1 }, "read_first");
+    expect(decodeCursor("published_at_desc", cursor, "read_first")).toEqual({
       ts: "2026-05-10T22:00:00Z",
       id: 42,
       r: 1,
     });
-    await expect(decodeCursor("secret", "published_at_desc", cursor, "unread_first")).rejects.toMatchObject({ code: "invalid_cursor" });
+    expect(() => decodeCursor("published_at_desc", cursor, "unread_first")).toThrow(expect.objectContaining({ code: "invalid_cursor" }));
   });
 
-  it("supports a cursor without read-state ordering", async () => {
-    const cursor = await encodeCursor("secret", "published_at_desc", { ts: "2026-05-10T22:00:00Z", id: 42, r: 0 }, "none");
-    await expect(decodeCursor("secret", "published_at_desc", cursor, "none")).resolves.toEqual({
+  it("supports a cursor without read-state ordering", () => {
+    const cursor = encodeCursor("published_at_desc", { ts: "2026-05-10T22:00:00Z", id: 42, r: 0 }, "none");
+    expect(decodeCursor("published_at_desc", cursor, "none")).toEqual({
       ts: "2026-05-10T22:00:00Z",
       id: 42,
       r: 0,

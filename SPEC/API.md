@@ -105,7 +105,7 @@ Content-Type: `application/json`
 - `sort=fetched_at_desc` の cursor は `(readOrder, fetchedAt, id)` を基準にする
 - 同一 timestamp 内では `id DESC` を tie-breaker とする
 - `publishedAt = null` は最も古い値として扱い、`published_at_desc` では non-null の後ろに並べる
-- cursor は改ざん検知可能な opaque string として扱い、不正な場合は `invalid_cursor` を返す
+- cursor は opaque string として扱い、不正な場合は `invalid_cursor` を返す
 
 ### Timestamp format
 
@@ -742,7 +742,7 @@ Returns fetch logs for a feed.
 - `tag_not_found`: current user から対象 tag が不可視
 - `feed_not_found`: admin または内部用途で対象 feed が存在しない
 - `article_not_found`: current user が対象 article を購読中でも retained でもない
-- `invalid_cursor`: cursor が不正または改ざん検知された
+- `invalid_cursor`: cursor が不正
 - `admin_required`: admin endpoint に対する admin 権限不足
 - `feed_discovery_failed`: feed discovery で有効候補を確定できない
 - `feed_unreachable`: feed または site URL へ到達できない、または timeout

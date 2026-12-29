@@ -31,8 +31,8 @@ npm run deploy:production
 確認は行わず、Resendはパスワードリセットメールにのみ使用する。
 
 本番SecretはGitへ書かない。ローカルの `.dev.vars` もGit管理対象外である。
-Better Auth の `BETTER_AUTH_SECRET`、メール配送の `RESEND_API_KEY`、および
-`CURSOR_SECRET` などの本番固有の値はダッシュボードで管理する。
+Better Auth の `BETTER_AUTH_SECRET`、メール配送の `RESEND_API_KEY` などの
+本番固有の値はダッシュボードで管理する。
 `npm run deploy:production` は既存の本番設定を保持する。
 
 ## Verify

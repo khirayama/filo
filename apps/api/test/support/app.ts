@@ -79,7 +79,7 @@ export function createClient(t: TestD1, user: TestUser) {
     throw error;
   });
 
-  const env = { DB: t.db, JOBS: noopJobs, CURSOR_SECRET: "test-cursor-secret" } as unknown as Env;
+  const env = { DB: t.db, JOBS: noopJobs } as unknown as Env;
 
   return async <T = unknown>(method: string, path: string, body?: unknown): Promise<{ status: number; body: T }> => {
     const response = await app.request(
