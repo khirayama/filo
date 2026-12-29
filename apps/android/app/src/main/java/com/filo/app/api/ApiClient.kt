@@ -447,8 +447,20 @@ object ApiClient {
 
     // Account
 
-    suspend fun deleteAccount(): DeletionAccepted {
-        val data = JSONObject(sendJson("DELETE", "/api/v1/account")).getJSONObject("data")
+    suspend fun getAccountEmail(): String = getData("/api/v1/account").getString("email")
+
+    suspend fun changeEmail(newEmail: String, password: String) {
+        sendJson("POST", "/api/v1/account/email", JSONObject().put("newEmail", newEmail).put("password", password))
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String) {
+        val body = JSONObject().put("currentPassword", currentPassword).put("newPassword", newPassword)
+        sendJson("POST", "/api/v1/account/password", body)
+    }
+
+    suspend fun deleteAccount(password: String): DeletionAccepted {
+        val body = JSONObject().put("password", password)
+        val data = JSONObject(sendJson("POST", "/api/v1/account/delete", body)).getJSONObject("data")
         return DeletionAccepted(data.optString("status"), data.optString("deletionToken"))
     }
 

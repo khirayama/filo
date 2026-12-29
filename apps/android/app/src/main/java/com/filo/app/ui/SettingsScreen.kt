@@ -61,8 +61,9 @@ fun SettingsScreen(
     var errorMessage by remember { mutableStateOf<AppText?>(null) }
     var importJob by remember { mutableStateOf<OpmlImportJob?>(null) }
     var createdToken by remember { mutableStateOf<CreatedApiToken?>(null) }
+    var accountEmail by remember { mutableStateOf("") }
+    var accountDialog by remember { mutableStateOf<AccountDialogKind?>(null) }
     var showShortcuts by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     var exportedBytes by remember { mutableStateOf<ByteArray?>(null) }
 
     suspend fun reload() {
@@ -83,6 +84,8 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(Unit) { reload() }
+    // Only shown, so a failure leaves the row empty instead of the screen.
+    LaunchedEffect(Unit) { runCatching { ApiClient.getAccountEmail() }.onSuccess { accountEmail = it } }
 
     fun update(
         theme: String? = null,
@@ -220,7 +223,20 @@ fun SettingsScreen(
                 FiloSpinner()
                 return@Column
             }
-            SettingSection(tr("表示設定")) {
+            SettingSection(tr("アカウント")) {
+                SettingRow(tr("メールアドレス")) {
+                    Text(accountEmail, fontSize = 14.sp, color = Filo.colors.muted)
+                }
+                SettingDivider()
+                SettingBlock {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FiloButton(tr("メールアドレスを変更"), { accountDialog = AccountDialogKind.Email })
+                        FiloButton(tr("パスワードを変更"), { accountDialog = AccountDialogKind.Password })
+                    }
+                }
+            }
+
+            SettingSection(tr("表示")) {
                 SettingRow(tr("テーマ")) {
                     FiloSelect(
                         options = listOf("system" to tr("システムに合わせる"), "light" to tr("ライト"), "dark" to tr("ダーク")),
@@ -342,11 +358,9 @@ fun SettingsScreen(
                 ApiTokens(createdToken, { createdToken = it })
             }
 
-            SettingSection(tr("セッション")) {
+            SettingSection(tr("アカウント操作")) {
                 SettingBlock { FiloButton(tr("サインアウト"), onSignOut) }
-            }
-
-            SettingSection(tr("危険な操作"), danger = true) {
+                SettingDivider()
                 val warning: @Composable (Modifier) -> Unit = { textModifier ->
                     Text(
                         tr("アカウントを削除すると購読・タグ・記事の状態がすべて削除され、再ログインしても復元されません。"),
@@ -366,14 +380,14 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         warning(Modifier.weight(1f))
-                        FiloButton(tr("アカウント削除"), { showDeleteConfirm = true }, kind = ButtonKind.Danger)
+                        FiloButton(tr("アカウント削除"), { accountDialog = AccountDialogKind.Delete }, kind = ButtonKind.Danger)
                     }
                 } else {
                     SettingBlock {
                         warning(Modifier)
                         FiloButton(
                             tr("アカウント削除"),
-                            { showDeleteConfirm = true },
+                            { accountDialog = AccountDialogKind.Delete },
                             kind = ButtonKind.Danger,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -384,33 +398,25 @@ fun SettingsScreen(
     }
 
     if (showShortcuts) ShortcutHelpDialog(onDismiss = { showShortcuts = false })
-    if (showDeleteConfirm) {
-        FiloConfirmDialog(
-            title = tr("アカウントを削除しますか？"),
-            message = tr("この操作は取り消せません。"),
-            confirmLabel = tr("削除する"),
-            danger = true,
-            onConfirm = {
-                showDeleteConfirm = false
-                scope.launch {
-                    try {
-                        val accepted = ApiClient.deleteAccount()
-                        onDeletionAccepted(accepted.deletionToken)
-                    } catch (e: Exception) {
-                        errorMessage = ErrorMessages.forErrorText(e)
-                    }
-                }
-            },
-            onDismiss = { showDeleteConfirm = false },
-        )
+    val dismissDialog = { accountDialog = null }
+    when (accountDialog) {
+        AccountDialogKind.Email -> EmailChangeDialog(dismissDialog)
+        AccountDialogKind.Password -> PasswordChangeDialog(dismissDialog)
+        AccountDialogKind.Delete -> AccountDeletionDialog({
+            accountDialog = null
+            onDeletionAccepted(it.deletionToken)
+        }, dismissDialog)
+        null -> Unit
     }
 }
 
+private enum class AccountDialogKind { Email, Password, Delete }
+
 @Composable
-private fun SettingSection(title: String, danger: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column {
-        FiloSectionTitle(title, danger)
-        FiloCard(danger = danger, content = content)
+        FiloSectionTitle(title)
+        FiloCard(content = content)
     }
 }
 

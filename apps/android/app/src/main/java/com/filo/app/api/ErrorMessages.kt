@@ -25,6 +25,10 @@ object ErrorMessages {
         "initial_fetch_retry_not_allowed" to "この購読は再試行できる状態ではありません。",
         "opml_import_not_found" to "インポートジョブが見つかりません。",
         "language_detection_failed" to "原文の言語を判定できませんでした。",
+        "invalid_password" to "現在のパスワードが正しくありません。",
+        "password_too_short" to "パスワードは8文字以上で入力してください。",
+        "password_too_long" to "パスワードが長すぎます。",
+        "same_email" to "現在のメールアドレスと同じです。",
         "account_deletion_failed" to "アカウント削除処理に失敗しました。再試行してください。",
     )
 
