@@ -51,7 +51,7 @@ build-release: _check-release-secrets
 # lets xcodebuild create certificates and profiles as needed. Settings come from
 # .env.release.local (see .env.release.example).
 # Archive a signed Release build and upload it to TestFlight
-deploy: _check-release-secrets
+release: _check-release-secrets
   #!/usr/bin/env zsh
   set -euo pipefail
 
@@ -74,6 +74,9 @@ deploy: _check-release-secrets
   xcodegen generate
   xcodebuild archive -skipPackageUpdates -skipPackagePluginValidation -project Filo.xcodeproj -scheme Filo -configuration Release -derivedDataPath build-release -destination 'generic/platform=iOS' -archivePath "$archive" CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" "${auth_args[@]}"
   xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist ExportOptions.plist -exportPath build-release/export "${auth_args[@]}"
+
+[private]
+alias deploy := release
 
 _check-release-secrets:
   #!/usr/bin/env zsh

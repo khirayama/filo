@@ -35,9 +35,11 @@ Node.js のメジャーバージョンを合わせ、`npm install --global npm@1
 
 ```bash
 just              # recipe の一覧（module ごと）
-just install      # API / Web / Extension を lockfile どおりに npm ci
+just setup        # API / Web / Extension を lockfile どおりに npm ci
 just check        # 全 module の検証（API / Web / Extension の型検査・lint・テスト、iOS / Android のテスト・ビルド）
+just test         # 全 module の自動テスト
 just audit        # 開発用を含む npm 依存関係の脆弱性検査
+just deploy       # API → Web の順に本番へデプロイ
 just release      # main ブランチから API → Web → iOS（TestFlight）→ Android（Play クローズドテスト）の順に配布
 ```
 

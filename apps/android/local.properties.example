@@ -9,7 +9,7 @@ webBaseUrl=http://localhost:5173
 productionApiBaseUrl=https://api.filoreader.app
 productionWebBaseUrl=https://filoreader.app
 
-# Release signing (upload key) and Google Play publishing for `just android deploy`.
+# Release signing (upload key) and Google Play publishing for `just android release`.
 # Paths are relative to apps/android. Keep both files out of Git.
 # releaseKeystorePath=release.jks
 # releaseKeystorePassword=

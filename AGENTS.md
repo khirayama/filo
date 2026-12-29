@@ -12,7 +12,7 @@
 
 ## Verification
 
-- 依存関係は `just install`（各 lockfile に従う `npm ci`）。Node.js は `.nvmrc`（24）に合わせる。
+- 依存関係は `just setup`（各 lockfile に従う `npm ci`）。Node.js は `.nvmrc`（24）に合わせる。
 - 変更後は `just check`（全 module の検証）か、変更した module の `just <module> check` を実行する。ランタイム挙動に関わる変更は、可能な範囲で該当アプリを起動して確認する。
 - ネイティブ（iOS / Android）の起動確認は `just ios` / `just android` などで確認できる場合のみ実行する。実機確認が必要な項目は、確認できていないと明記する。
 - `audit` は依存関係の脆弱性検査。依存の更新時に実行する。
@@ -26,7 +26,7 @@
 ## Data and Operations
 
 - D1 の変更は migration で行う。ローカルは `db:migrate:local`、本番は `db:migrate:remote`（本番 D1 は Workers Free でリモート操作の日次 row 上限を共有するため、row の read / write は最小化する）。
-- 本番 deploy と配布（`just release`、`just api deploy` / `just web deploy` / `just ios deploy` / `just android deploy`）は、ユーザーが明示的に依頼したときだけ実行する。
+- 本番 deploy と配布（`just release`、`just api deploy` / `just web deploy` / `just deploy` / `just ios release` / `just android release`）は、ユーザーが明示的に依頼したときだけ実行する。
 - 秘密情報（`.env.*.local`、`LocalSecrets*.plist` など）はコミットしない。値を読み出して出力・外部送信しない。
 
 ## Codex CLI

@@ -5,8 +5,14 @@ node := if `command -v fnm || true` == "" { "" } else { "fnm exec --using=../../
 dev:
   {{node}} npm run dev
 
-install:
+setup:
   {{node}} npm ci
+
+[private]
+alias install := setup
+
+test:
+  {{node}} npm test
 
 check:
   {{node}} npm run check

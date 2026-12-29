@@ -35,8 +35,11 @@ bundle:
 
 # The track is playTrack in local.properties (default alpha, the closed track).
 # Upload the release bundle to the Play Console closed testing track
-deploy:
+release:
   ./gradlew publishReleaseBundle -PversionCode=$(git rev-list --count HEAD)
+
+[private]
+alias deploy := release
 
 emulator-list:
   emulator -list-avds

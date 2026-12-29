@@ -18,7 +18,7 @@ the API and Web URLs before building.
 
 ## TestFlight
 
-`just deploy` (`just ios deploy` from the repository root, also run by
+`just release` (`just ios release` from the repository root, also run by the root
 `just release`) archives a signed Release build and uploads it to App Store
 Connect. It appears in TestFlight once Apple finishes processing it.
 
@@ -45,7 +45,7 @@ distribution on; external groups need Beta App Review for each version.
 
 - `just build`
 - `just build-release`
-- `just deploy` uploads a Release build to TestFlight (see above).
+- `just release` uploads a Release build to TestFlight (see above).
 - `just simulator [name-or-udid]` boots a simulator (default `iPhone 17`, newest
   runtime) and opens Device Hub. Xcode 27 replaced Simulator.app with Device Hub;
   `simctl` and the `iOS Simulator` build destination are unchanged.

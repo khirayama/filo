@@ -6,14 +6,20 @@ mod extension 'apps/extension'
 mod ios 'apps/ios'
 mod android 'apps/android'
 
+# recipe の一覧
 default:
   @just --list --list-submodules
 
-install:
-  just api install
-  just web install
-  just extension install
+# API / Web / Extension の依存を lockfile どおりに入れる
+setup:
+  just api setup
+  just web setup
+  just extension setup
 
+[private]
+alias install := setup
+
+# API と Web の dev server を同時に起動する
 dev:
   #!/usr/bin/env zsh
   set -eu
@@ -25,6 +31,7 @@ dev:
   pids+=($!)
   wait
 
+# 全 module を検証する
 check:
   just api check
   just web check
@@ -32,6 +39,15 @@ check:
   just ios check
   just android check
 
+# 全 module の自動テストを実行する
+test:
+  just api test
+  just web test
+  just extension test
+  just ios test
+  just android test
+
+# npm 依存関係の脆弱性を検査する
 audit:
   #!/usr/bin/env zsh
   audit_status=0
@@ -40,13 +56,18 @@ audit:
   done
   exit "$audit_status"
 
+# API → Web の順に本番へデプロイする
+deploy:
+  just api deploy
+  just web deploy
+
+# 本番へデプロイし、iOS を TestFlight、Android を Play のクローズドテストへ配布する
 release:
   #!/usr/bin/env zsh
   set -eu
   [[ "$(git branch --show-current)" == main ]] || { echo "main ブランチで実行してください" >&2; exit 1; }
   # iOS / Android の build number は commit 数なので、未コミットの変更は配布しない
   [[ -z "$(git status --porcelain)" ]] || { echo "未コミットの変更があります" >&2; exit 1; }
-  just api deploy
-  just web deploy
-  just ios deploy
-  just android deploy
+  just deploy
+  just ios release
+  just android release

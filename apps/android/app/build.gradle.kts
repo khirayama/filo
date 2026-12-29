@@ -31,7 +31,7 @@ val releaseKeystorePath = configuredProperty("releaseKeystorePath")
 val releaseKeystorePassword = configuredProperty("releaseKeystorePassword")
 val releaseKeyAlias = configuredProperty("releaseKeyAlias")
 val releaseKeyPassword = configuredProperty("releaseKeyPassword")
-// `just android deploy` passes the commit count so every upload gets a higher code.
+// `just android release` passes the commit count so every upload gets a higher code.
 val appVersionCode = configuredProperty("versionCode", "1").toInt()
 val playServiceAccountKeyPath = configuredProperty("playServiceAccountKeyPath")
 // "alpha" is the Play Console's default closed testing track.
@@ -69,7 +69,7 @@ fun validatePlayPublishingConfiguration() {
         "Play service account key was not found at $playServiceAccountKeyPath"
     }
     require(appVersionCode > 1) {
-        "Publishing to Google Play requires -PversionCode (use just android deploy)"
+        "Publishing to Google Play requires -PversionCode (use just android release)"
     }
 }
 

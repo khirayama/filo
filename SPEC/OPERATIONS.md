@@ -126,7 +126,7 @@ Pagesへアップロードしない。Pages deployは `--branch` を付けずpro
 `npm run build:production`、本番デプロイは `npm run deploy:production` を使う。
 本番ビルドへ開発設定が混ざった場合はViteの検査で停止する。
 
-モバイルは `just ios deploy` が TestFlight、`just android deploy` が Google Play
+モバイルは `just ios release` が TestFlight、`just android release` が Google Play
 のクローズドテスト（既定は `alpha` トラック）へアップロードする。どちらも
 build number / versionCode に commit 数を使うため、同じ commit を二度は配布できない。
 認証情報（App Store Connect API key、Play の service account key）は Git に置かず、
@@ -135,7 +135,7 @@ build number / versionCode に commit 数を使うため、同じ commit を二�
 
 `just release` は main ブランチの未コミット変更が無い状態でだけ動き、API → Web →
 iOS → Android の順に配布する。途中で失敗した場合は、失敗したもの以降を個別の
-`just <module> deploy` で再実行する。API を先に出すため、API の変更は旧クライアントと
+`just api deploy` / `just web deploy` / `just ios release` / `just android release` で再実行する。API を先に出すため、API の変更は旧クライアントと
 互換に保つ。
 
 - スキーマ変更は新しい migration ファイルを追加して行う

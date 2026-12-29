@@ -8,8 +8,14 @@ build:
 dev:
   {{node}} npm run dev
 
-install:
+setup:
   {{node}} npm ci
+
+[private]
+alias install := setup
+
+test:
+  {{node}} npm test
 
 check:
   {{node}} npm run check

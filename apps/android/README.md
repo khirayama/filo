@@ -21,8 +21,8 @@ development URL and requires the release signing configuration.
 
 ## Google Play closed testing
 
-`just deploy` (`just android deploy` from the repository root, also run by
-`just release`) builds the signed App Bundle and uploads it to the closed testing
+`just release` (`just android release` from the repository root, also run by the
+root `just release`) builds the signed App Bundle and uploads it to the closed testing
 track with [Gradle Play Publisher](https://github.com/Triple-T/gradle-play-publisher).
 The release is rolled out to the track's testers as soon as it is uploaded.
 
@@ -40,7 +40,7 @@ The release is rolled out to the track's testers as soon as it is uploaded.
    name for a custom closed track.
 
 The versionCode is the commit count (`git rev-list --count HEAD`) for
-`just bundle`, `just build-release` and `just deploy`, so every upload is higher
+`just bundle`, `just build-release` and `just release`, so every upload is higher
 than the last and points back to a commit. Uploading the same commit twice is
 rejected. The versionName stays at `versionName` in `app/build.gradle.kts`.
 
@@ -49,7 +49,7 @@ rejected. The versionName stays at `versionName` in `app/build.gradle.kts`.
 - `just build`
 - `just build-release` (universal APK, about 70 MB with ML Kit native libraries for every ABI)
 - `just bundle` (App Bundle for Play; each device downloads only its ABI)
-- `just deploy` uploads the App Bundle to the Play closed testing track (see above).
+- `just release` uploads the App Bundle to the Play closed testing track (see above).
 - `just run` builds, installs and launches the debug build (`just android` from the repository root).
 - `just check` runs lint, unit tests and the debug build.
 
