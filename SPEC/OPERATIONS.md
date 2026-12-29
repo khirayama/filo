@@ -21,7 +21,7 @@ filo は Cloudflare Workers、Cloudflare D1、Cloudflare Queues、Workers Cron�
 ## Environments
 
 - `local` / `development`: ローカル開発。D1 local database（`cf dev`）とローカル Better Auth を使う
-- `production`: 実ユーザー環境。Cloudflare Pages / Worker と production Better Auth を使う
+- `production`: 実ユーザー環境。Cloudflare Workers と production Better Auth を使う
 
 開発用と本番用の Better Auth secret、Resend設定、データベースを環境ごとに分ける。本番ビルドへ localhost のURLを渡すと、Web / Extension のVite設定がエラーで停止する。
 
@@ -111,9 +111,18 @@ npm run deploy:production
 （`cf deploy`）は Secret を保持し、上の2つが Secret として無ければ失敗する。ダッシュボードだけにある
 平文の変数はデプロイで消えるので、`cloudflare.config.ts` に書く。
 
-Web本番は `apps/web/.env.production.example` を参照し、Pagesのproduction build
-environmentへ `VITE_API_BASE_URL=https://api.filoreader.app` を登録する。development用ファイルの値を
-Pagesへアップロードしない。Pages deployは `--branch` を付けずproductionへ行う。
+Web本番は静的アセットだけの Worker `filo-web`（`apps/web/cloudflare.config.ts`）で配信する。
+`apps/web/.env.production.example` を参照し、本番ビルドに `VITE_API_BASE_URL=https://api.filoreader.app`
+を渡す。development用の値で作ったビルドをデプロイしない。
+
+2026-12-28 に Cloudflare Pages から Worker Route（`filoreader.app/*`）で切り替えた。DNS は
+Pages プロジェクト `filo-web` を指したままで、Route が先に受ける。Pages へ戻すときは、ダッシュボードの
+zone `filoreader.app` → Workers Routes でこの Route を消す。DNS が指しているので、Pages プロジェクトは消さない。
+
+Pages をやめるときは、Route を Custom Domain に替える。既存の CNAME があると `cf deploy` は失敗するため、
+Pages の custom domain と CNAME `filoreader.app` → `filo-web.pages.dev` を先に消す（その間は止まる）。
+`cloudflare.config.ts` の `triggers` を `domains: ["filoreader.app"]` に替えてデプロイし、確認できたら Route と
+Pages プロジェクトを消し、API の許可 origin から `https://filo-web.pages.dev` も外す。
 
 パスワードを再設定すると、その user の既存 session をすべて失効させる。
 

@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
+import { cloudflare } from "@cloudflare/vite-plugin";
 import react from "@vitejs/plugin-react";
 
 function validateEnvironment(mode: string, env: Record<string, string>): void {
@@ -21,7 +22,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, "");
   validateEnvironment(mode, env);
   return {
-    plugins: [react()],
+    plugins: [react(), cloudflare({ types: { generate: false } })],
     // Auth and extension origins expect this port; fail clearly if occupied.
     server: { port: 5173, strictPort: true },
   };

@@ -19,7 +19,7 @@ API（`apps/api`）を `http://localhost:8787` で起動しておく。CORS の�
 - `npm run dev` — Vite 開発サーバー
 - `npm run build:development` / `npm run build:production` — 型検査なしのビルド
 - `npm run check` — 型検査、ESLint、テスト
-- `npm run deploy:production` — 本番ビルドと Cloudflare Pages へのデプロイ（ユーザーが明示的に依頼したときだけ実行する）
+- `npm run deploy:production` — 本番ビルドと Cloudflare Workers（静的アセットだけの Worker `filo-web`）へのデプロイ（ユーザーが明示的に依頼したときだけ実行する）
 
 ## Notes
 
