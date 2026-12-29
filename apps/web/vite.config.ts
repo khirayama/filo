@@ -24,6 +24,13 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), cloudflare({ types: { generate: false } })],
     // Auth and extension origins expect this port; fail clearly if occupied.
-    server: { port: 5173, strictPort: true },
+    server: {
+      port: 5173,
+      strictPort: true,
+      // The licenses of the bundled assets are outside this package.
+      fs: { allow: [__dirname, `${__dirname}/../../shared`] },
+    },
+    // The bundled packages, shown in Settings.
+    environments: { client: { build: { license: { fileName: "licenses.json" } } } },
   };
 });

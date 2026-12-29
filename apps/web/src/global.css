@@ -1030,6 +1030,10 @@ button.fl-nav-row {
   width: 100%;
 }
 
+.fl-dialog--wide {
+  max-width: 640px;
+}
+
 .fl-dialog-header {
   align-items: center;
   display: flex;
@@ -1067,6 +1071,30 @@ button.fl-nav-row {
   gap: 8px;
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+.fl-license {
+  border-top: 1px solid var(--fl-muted-border);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.fl-license summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+
+.fl-license small,
+.fl-license a {
+  color: var(--fl-muted);
+  font-size: 12px;
+}
+
+.fl-license pre {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 8px 0 16px;
+  white-space: pre-wrap;
 }
 
 .fl-notice {

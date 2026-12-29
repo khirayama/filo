@@ -8,6 +8,7 @@
 - `apps/web`: React + Vite の Web クライアント。
 - `apps/extension`: ブラウザ拡張（リーディングリスト閲覧・読み上げ）。Chrome / Firefox / Safari 向けにビルドする。
 - `apps/ios`: SwiftUI。`apps/android`: Jetpack Compose。
+- `shared/licenses/manual-licenses.json`: 同梱アセットのライセンス（全アプリ共通）。
 - `SPEC/`: 仕様。`docs/`: 図解など。ルートの `Justfile` が起動・検証コマンドの入口で、`apps/*/Justfile` を module として読み込む（`just web check` など）。
 
 ## Verification

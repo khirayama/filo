@@ -7,6 +7,7 @@ import { AccountDeletionDialog, EmailChangeDialog, PasswordChangeDialog } from "
 import { ApiTokens } from "../components/ApiTokens";
 import { AppShell } from "../components/AppShell";
 import { useAppData } from "../components/AppDataContext";
+import { LicensesDialog, type LicenseKind } from "../components/LicensesDialog";
 import { useTitleTranslation } from "../components/TitleTranslationContext";
 import {
   Badge,
@@ -26,7 +27,7 @@ export function SettingsPage() {
   const { settings, loading, error: loadError, refresh, setSettings, language, t } = useAppData();
   const { supported: translationSupported, setShowSetup } = useTitleTranslation();
   const { data: session } = authClient.useSession();
-  const [dialog, setDialog] = useState<"email" | "password" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"email" | "password" | "delete" | LicenseKind | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   const [error, setError] = useState<string | null>(null);
   const [importJob, setImportJob] = useState<OpmlImportJob | null>(null);
@@ -264,6 +265,15 @@ export function SettingsPage() {
                 <ApiTokens created={createdToken} onCreatedChange={setCreatedToken} />
               </SettingSection>
 
+              <SettingSection title={t("法的情報")}>
+                <div className="fl-card-row" style={{ justifyContent: "flex-start" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                    <Button onClick={() => setDialog("openSource")}>{t("オープンソースライセンス")}</Button>
+                    <Button onClick={() => setDialog("bundledAssets")}>{t("同梱アセット")}</Button>
+                  </div>
+                </div>
+              </SettingSection>
+
               <SettingSection title={t("アカウント操作")}>
                 <div className="fl-card-row" style={{ justifyContent: "flex-start" }}>
                   <Button onClick={() => navigate("/sign-out")}>{t("サインアウト")}</Button>
@@ -283,6 +293,7 @@ export function SettingsPage() {
       </main>
       {dialog === "email" ? <EmailChangeDialog onClose={closeDialog} /> : null}
       {dialog === "password" ? <PasswordChangeDialog onClose={closeDialog} /> : null}
+      {dialog === "openSource" || dialog === "bundledAssets" ? <LicensesDialog kind={dialog} onClose={closeDialog} /> : null}
       {dialog === "delete" ? <AccountDeletionDialog onAccepted={accountDeletionAccepted} onClose={closeDialog} /> : null}
     </AppShell>
   );
