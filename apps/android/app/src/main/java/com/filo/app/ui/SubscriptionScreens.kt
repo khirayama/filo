@@ -1,5 +1,13 @@
 package com.filo.app.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.selection.toggleable
+import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -108,6 +116,7 @@ fun SubscriptionsScreen(
         next[index] = next[target]
         next[target] = item
         subscriptions = next
+        announceMove(item.displayTitle, targetGroupIndex + 1, groupSubscriptionIds.size)
         isReordering = true
         scope.launch {
             try {
@@ -129,6 +138,7 @@ fun SubscriptionsScreen(
         val item = next.removeAt(index)
         next.add(target, item)
         tags = next
+        announceMove(item.name, target + 1, next.size)
         isReordering = true
         scope.launch {
             try {
@@ -195,6 +205,7 @@ fun SubscriptionsScreen(
                                     if (isCollapsed) FiloIconName.ChevronRight else FiloIconName.ChevronDown,
                                     "$label: ${if (isCollapsed) tr("展開") else tr("折りたたむ")}",
                                     { collapsed = if (isCollapsed) collapsed - key else collapsed + key },
+                                    modifier = Modifier.disclosure(!isCollapsed) { collapsed = if (isCollapsed) collapsed - key else collapsed + key },
                                     size = 14.dp,
                                 )
                                 Row(
@@ -212,18 +223,19 @@ fun SubscriptionsScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier
                                             .weight(1f, fill = false)
-                                            .then(if (tag != null) Modifier.clickable { onSelectTag(tag.id) } else Modifier),
+                                            .then(if (tag != null) Modifier.clickable(role = Role.Button) { onSelectTag(tag.id) } else Modifier)
+                                            .semantics { heading() },
                                     )
                                     Text(trf("%d件の購読", items.size), fontSize = 12.sp, color = Filo.colors.muted, maxLines = 1)
                                 }
                                 if (tag != null) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        FiloIconButton(FiloIconName.ChevronUp, tr("タグを上へ"), { moveTag(tag.id, -1) }, size = 16.dp, enabled = !isReordering && tags.firstOrNull()?.id != tag.id)
-                                        FiloIconButton(FiloIconName.ChevronDown, tr("タグを下へ"), { moveTag(tag.id, 1) }, size = 16.dp, enabled = !isReordering && tags.lastOrNull()?.id != tag.id)
+                                        FiloIconButton(FiloIconName.ChevronUp, tr("タグを上へ"), { moveTag(tag.id, -1) }, size = 16.dp, enabled = !isReordering && tags.firstOrNull()?.id != tag.id, context = tag.name)
+                                        FiloIconButton(FiloIconName.ChevronDown, tr("タグを下へ"), { moveTag(tag.id, 1) }, size = 16.dp, enabled = !isReordering && tags.lastOrNull()?.id != tag.id, context = tag.name)
                                         FiloIconButton(FiloIconName.Pencil, tr("名前変更"), {
                                             renameText = tag.name
                                             renamingTag = tag
-                                        }, size = 16.dp)
+                                        }, size = 16.dp, context = tag.name)
                                     }
                                 }
                             }
@@ -267,7 +279,7 @@ fun SubscriptionsScreen(
                 }, kind = ButtonKind.Primary, enabled = renameText.isNotBlank())
             },
         ) {
-            FiloTextField(renameText, { renameText = it }, modifier = Modifier.fillMaxWidth())
+            FiloTextField(renameText, { renameText = it }, modifier = Modifier.fillMaxWidth(), label = tr("タグ名"))
         }
     }
 }
@@ -302,7 +314,7 @@ private fun SubscriptionListRow(
                 color = colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable(onClick = onOpen),
+                modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
             )
             FlowRow(
                 modifier = Modifier.padding(top = 2.dp),
@@ -319,9 +331,9 @@ private fun SubscriptionListRow(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            TagPicker(allTags, subscription.tagIds, onTagsChange)
-            FiloIconButton(FiloIconName.ChevronUp, tr("上へ"), { onMove(-1) }, size = 16.dp, enabled = moveEnabled && !isFirst)
-            FiloIconButton(FiloIconName.ChevronDown, tr("下へ"), { onMove(1) }, size = 16.dp, enabled = moveEnabled && !isLast)
+            TagPicker(allTags, subscription.tagIds, onTagsChange, context = subscription.displayTitle)
+            FiloIconButton(FiloIconName.ChevronUp, tr("上へ"), { onMove(-1) }, size = 16.dp, enabled = moveEnabled && !isFirst, context = subscription.displayTitle)
+            FiloIconButton(FiloIconName.ChevronDown, tr("下へ"), { onMove(1) }, size = 16.dp, enabled = moveEnabled && !isLast, context = subscription.displayTitle)
         }
     }
 }
@@ -336,6 +348,8 @@ fun TagPicker(
     selectedIds: List<Int>,
     onChange: (List<Int>) -> Unit,
     asButton: Boolean = false,
+    // The subscription, where the button repeats down a list.
+    context: String? = null,
 ) {
     if (tags.isEmpty()) return
     var open by remember { mutableStateOf(false) }
@@ -344,7 +358,7 @@ fun TagPicker(
         if (asButton) {
             FiloButton(tr("タグを編集"), { open = true }, small = true, icon = FiloIconName.Tag)
         } else {
-            FiloIconButton(FiloIconName.Tag, tr("タグを編集"), { open = true }, size = 16.dp, expanded = open)
+            FiloIconButton(FiloIconName.Tag, tr("タグを編集"), { open = true }, size = 16.dp, expanded = open, context = context)
         }
         FiloMenu(expanded = open, onDismiss = { open = false }, modifier = Modifier.width(220.dp)) {
             tags.forEach { tag ->
@@ -354,7 +368,7 @@ fun TagPicker(
                         .fillMaxWidth()
                         .heightIn(min = Filo.TouchTarget)
                         .clip(RoundedCornerShape(Filo.RadiusSm))
-                        .clickable { onChange(if (checked) selectedIds - tag.id else selectedIds + tag.id) }
+                        .toggleable(checked, role = Role.Checkbox) { onChange(if (checked) selectedIds - tag.id else selectedIds + tag.id) }
                         .padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -363,7 +377,7 @@ fun TagPicker(
                         modifier = Modifier
                             .size(16.dp)
                             .background(if (checked) colors.primary else colors.surface, RoundedCornerShape(4.dp))
-                            .border(1.dp, if (checked) colors.primary else colors.border, RoundedCornerShape(4.dp)),
+                            .border(1.dp, if (checked) colors.primary else colors.control, RoundedCornerShape(4.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (checked) FiloIcon(FiloIconName.CheckMark, size = 12.dp, tint = colors.onPrimary)
@@ -413,6 +427,16 @@ fun AddFeedScreen(
         }
     }
 
+    val createdMessage = created?.let {
+        when (it.initialFetchStatus) {
+            "ready" -> tr("記事の取得が完了しています。")
+            "fetching" -> tr("購読の追加は完了しました。記事を取得しています。")
+            else -> trf("購読は作成されましたが、%s", ErrorMessages.initialFetchMessage(it.initialFetchErrorCode))
+        }
+    }
+    val urlFocus = rememberInitialFocus()
+    AnnounceEffect(createdMessage?.let { "${created?.displayTitle}: $it" })
+
     fun submit() {
         if (isSubmitting || url.isBlank()) return
         scope.launch {
@@ -459,7 +483,7 @@ fun AddFeedScreen(
                         { url = it },
                         placeholder = "https://example.com/feed.xml",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusRequester(urlFocus),
                     )
                 }
             }
@@ -473,7 +497,7 @@ fun AddFeedScreen(
                             tags.forEach { tag ->
                                 FiloChip(tag.name, selectedTagIds.contains(tag.id), {
                                     selectedTagIds = if (selectedTagIds.contains(tag.id)) selectedTagIds - tag.id else selectedTagIds + tag.id
-                                })
+                                }, role = Role.Checkbox)
                             }
                         }
                     }
@@ -523,11 +547,7 @@ fun AddFeedScreen(
                                 }
                             }
                             Text(
-                                when (subscription.initialFetchStatus) {
-                                    "ready" -> tr("記事の取得が完了しています。")
-                                    "fetching" -> tr("購読の追加は完了しました。記事を取得しています。")
-                                    else -> trf("購読は作成されましたが、%s", ErrorMessages.initialFetchMessage(subscription.initialFetchErrorCode))
-                                },
+                                createdMessage.orEmpty(),
                                 fontSize = 13.sp,
                                 lineHeight = 21.sp,
                                 color = Filo.colors.muted,
@@ -570,6 +590,12 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
     var editingTagId by remember { mutableStateOf<Int?>(null) }
     var editName by remember { mutableStateOf("") }
     var editColor by remember { mutableStateOf("") }
+    val focusKeeper = remember { FocusKeeper() }
+
+    fun closeEditor(tagId: Int) {
+        editingTagId = null
+        scope.launch { focusKeeper.restore("edit-$tagId") }
+    }
 
     suspend fun reload() {
         isLoading = true
@@ -608,6 +634,7 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
         val item = next.removeAt(index)
         next.add(target, item)
         tags = next
+        announceMove(item.name, target + 1, next.size)
         isReordering = true
         scope.launch {
             try {
@@ -630,8 +657,8 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
                     color = newColor,
                     clearColor = newColor == null && tag.color != null,
                 )
-                editingTagId = null
                 reload()
+                closeEditor(tag.id)
             } catch (e: Exception) {
                 errorMessage = ErrorMessages.forErrorText(e)
             }
@@ -687,7 +714,7 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
                                 color = editColor,
                                 onNameChange = { editName = it },
                                 onColorChange = { editColor = it },
-                                onCancel = { editingTagId = null },
+                                onCancel = { closeEditor(tag.id) },
                                 onSave = { saveEdit(tag) },
                             )
                         } else {
@@ -704,14 +731,14 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
                                 Text(trf("%d件の購読", tag.subscriptionCount), fontSize = 12.sp, color = Filo.colors.muted)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                FiloIconButton(FiloIconName.ChevronUp, tr("上へ"), { move(tag.id, -1) }, size = 16.dp, enabled = !isReordering && tags.firstOrNull()?.id != tag.id)
-                                FiloIconButton(FiloIconName.ChevronDown, tr("下へ"), { move(tag.id, 1) }, size = 16.dp, enabled = !isReordering && tags.lastOrNull()?.id != tag.id)
+                                FiloIconButton(FiloIconName.ChevronUp, tr("上へ"), { move(tag.id, -1) }, size = 16.dp, enabled = !isReordering && tags.firstOrNull()?.id != tag.id, context = tag.name)
+                                FiloIconButton(FiloIconName.ChevronDown, tr("下へ"), { move(tag.id, 1) }, size = 16.dp, enabled = !isReordering && tags.lastOrNull()?.id != tag.id, context = tag.name)
                                 FiloIconButton(FiloIconName.Pencil, tr("編集"), {
                                     editingTagId = tag.id
                                     editName = tag.name
                                     editColor = tag.color.orEmpty()
-                                }, size = 16.dp)
-                                FiloIconButton(FiloIconName.Trash, tr("削除"), { deletingTag = tag }, size = 16.dp)
+                                }, size = 16.dp, context = tag.name, modifier = focusKeeper.modifier("edit-${tag.id}"))
+                                FiloIconButton(FiloIconName.Trash, tr("削除"), { deletingTag = tag }, size = 16.dp, context = tag.name, modifier = focusKeeper.modifier("delete-${tag.id}"))
                             }
                         }
                     }
@@ -730,7 +757,10 @@ fun TagsScreen(onOpenMenu: (() -> Unit)?) {
                 scope.launch {
                     try {
                         ApiClient.deleteTag(tag.id)
+                        val index = tags.indexOfFirst { it.id == tag.id }
+                        val neighbor = tags.getOrNull(index + 1) ?: tags.getOrNull(index - 1)
                         reload()
+                        if (neighbor != null) focusKeeper.restore("delete-${neighbor.id}")
                     } catch (e: Exception) {
                         errorMessage = ErrorMessages.forErrorText(e)
                     }
@@ -756,16 +786,28 @@ private fun TagEditor(
 ) {
     val colors = Filo.colors
     var isPickingColor by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FiloTextField(name, onNameChange, placeholder = tr("タグ名"), modifier = Modifier.fillMaxWidth())
+    val nameFocus = rememberInitialFocus()
+    val colorLabel = tr("色")
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .onKeyEvent {
+                val cancel = it.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_ESCAPE
+                if (cancel && it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) onCancel()
+                cancel
+            },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FiloTextField(name, onNameChange, placeholder = tr("タグ名"), modifier = Modifier.fillMaxWidth().focusRequester(nameFocus))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             // The swatch opens the picker, like the web's color input and iOS `ColorPicker`.
             Box(
                 modifier = Modifier
                     .size(Filo.ControlHeight)
                     .clip(RoundedCornerShape(Filo.Radius))
-                    .border(1.dp, colors.border, RoundedCornerShape(Filo.Radius))
-                    .clickable(onClickLabel = tr("色")) { isPickingColor = true }
+                    .border(1.dp, colors.control, RoundedCornerShape(Filo.Radius))
+                    .clickable(role = Role.Button) { isPickingColor = true }
+                    .semantics { contentDescription = colorLabel }
                     .padding(8.dp),
                 contentAlignment = Alignment.Center,
             ) { TagDot(color.ifBlank { null }, size = 18.dp) }

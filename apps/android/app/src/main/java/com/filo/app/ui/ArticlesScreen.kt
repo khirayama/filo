@@ -1,6 +1,9 @@
 package com.filo.app.ui
 
-import androidx.compose.foundation.focusable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import android.view.KeyEvent
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,15 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
@@ -51,8 +46,6 @@ import com.filo.app.openExternalUrl
 import com.filo.app.safeHttpUrl
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-
-private const val ARTICLE_SELECTION_BUFFER = 3
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,11 +85,9 @@ fun ArticlesScreen(
     var showRemoveReadArticles by remember { mutableStateOf(false) }
     var showMarkAllConfirm by remember { mutableStateOf(false) }
     var isPullRefreshing by remember { mutableStateOf(false) }
-    var selectedArticleIndex by remember { mutableStateOf<Int?>(null) }
-    var showShortcutHelp by remember { mutableStateOf(false) }
     var articleToOpenInBrowser by remember { mutableStateOf<ArticleListItem?>(null) }
     val listState = rememberLazyListState()
-    val focusRequester = remember { FocusRequester() }
+    val selection = rememberArticleSelection(listState, articles)
     var viewedArticleIds by remember { mutableStateOf("") }
 
     DisposableEffect(Unit) {
@@ -124,7 +115,7 @@ fun ArticlesScreen(
         vm.loadIfNeeded()
     }
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        selection.listFocus.requestFocus()
         if (articles.isNotEmpty()) vm.refreshUnreadCounts()
         snapshotFlow { isLoading to articles.isNotEmpty() }
             .first { (loading, hasArticles) -> !loading && hasArticles }
@@ -132,42 +123,17 @@ fun ArticlesScreen(
         if (index > 0 || offset > 0) {
             listState.scrollToItem(index, offset)
         }
+        if (selection.selectedId != null) selection.takeFocus()
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
             .collect { (firstVisibleItemIndex, firstVisibleItemScrollOffset) ->
                 vm.saveListPosition(firstVisibleItemIndex, firstVisibleItemScrollOffset)
             }
     }
-    // An error banner sits before the article rows, so LazyColumn positions
-    // are offset from article indices while it is shown.
-    fun articleItemOffset(): Int = if (errorMessage != null) 1 else 0
-    fun scrollToSelectedArticle(index: Int) {
-        val targetIndex = (index + articleItemOffset() - ARTICLE_SELECTION_BUFFER).coerceAtLeast(0)
-        scope.launch { listState.animateScrollToItem(targetIndex) }
-    }
-    fun articleIndexAtScrollPosition(): Int {
-        return (listState.firstVisibleItemIndex - articleItemOffset())
-            .coerceIn(0, (articles.size - 1).coerceAtLeast(0))
-    }
-    fun isArticleVisible(index: Int): Boolean {
-        return listState.layoutInfo.visibleItemsInfo.any { it.index == index + articleItemOffset() }
-    }
-    fun selectionStartIndex(): Int {
-        val current = selectedArticleIndex
-        return if (current != null && isArticleVisible(current)) current else articleIndexAtScrollPosition()
-    }
-    fun isCurrentSelectionVisible(): Boolean {
-        return selectedArticleIndex?.let { isArticleVisible(it) } == true
-    }
     suspend fun markAllReadAndResetList() {
         if (vm.markAllRead()) {
-            selectedArticleIndex = null
+            selection.clear()
             listState.scrollToItem(0)
             vm.saveListPosition(0, 0)
-        }
-    }
-    LaunchedEffect(articles.size) {
-        selectedArticleIndex?.let { index ->
-            selectedArticleIndex = index.coerceIn(0, (articles.size - 1).coerceAtLeast(0))
         }
     }
     LaunchedEffect(articles, isLoading) {
@@ -216,13 +182,6 @@ fun ArticlesScreen(
     // Reading starts at the first unread article, so it needs one to open.
     val canStartReading = articles.any { safeHttpUrl(it.canonicalUrl) != null }
 
-    fun selectedArticleOrFirst(): ArticleListItem? {
-        if (articles.isEmpty()) return null
-        val index = (selectedArticleIndex ?: 0).coerceIn(0, articles.lastIndex)
-        selectedArticleIndex = index
-        return articles[index]
-    }
-
     fun openArticle(article: ArticleListItem) {
         val url = safeHttpUrl(article.canonicalUrl) ?: return
         vm.markOpened(article)
@@ -233,98 +192,38 @@ fun ArticlesScreen(
         }
     }
 
+    fun onShortcut(key: ShortcutKey): Boolean {
+        if (!ShortcutPreference.enabled) return false
+        when (val shortcut = articleShortcut(key) ?: return false) {
+            ArticleShortcut.Next -> selection.move(1)
+            ArticleShortcut.Previous -> selection.move(-1)
+            ArticleShortcut.Refresh -> scope.launch { vm.refreshFeedsAndReload() }
+            ArticleShortcut.MarkAll ->
+                if (!bookmarkedOnly && !readingListOnly && vm.markAllUpToArticleId != null) showMarkAllConfirm = true
+            else -> selection.selectedOrFirst(articles)?.let { article ->
+                when (shortcut) {
+                    ArticleShortcut.Open -> openArticle(article)
+                    ArticleShortcut.External -> safeHttpUrl(article.canonicalUrl)?.let { url ->
+                        vm.markOpened(article)
+                        openExternalUrl(context, url)
+                    }
+                    ArticleShortcut.Read -> vm.patchState(article, isRead = !article.userState.isRead)
+                    ArticleShortcut.ReadingList -> vm.patchState(article, inReadingList = !article.userState.inReadingList)
+                    else -> vm.patchState(article, isBookmarked = !article.userState.isBookmarked)
+                }
+            }
+        }
+        return true
+    }
+    ShortcutHandler(::onShortcut)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                val hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
-                if (event.isShiftPressed && event.key == Key.A && !hasModifier) {
-                    if (!bookmarkedOnly && !readingListOnly && vm.markAllUpToArticleId != null) showMarkAllConfirm = true
-                    true
-                } else if (hasModifier) {
-                    false
-                } else if (
-                    event.nativeKeyEvent.repeatCount > 0
-                    && event.key != Key.J
-                    && event.key != Key.DirectionDown
-                    && event.key != Key.K
-                    && event.key != Key.DirectionUp
-                ) {
-                    false
-                } else {
-                    when (event.key) {
-                        Key.J, Key.DirectionDown -> {
-                            if (articles.isNotEmpty()) {
-                                val currentSelectionVisible = isCurrentSelectionVisible()
-                                val startIndex = selectionStartIndex()
-                                val nextIndex = if (currentSelectionVisible) {
-                                    (startIndex + 1).coerceAtMost(articles.lastIndex)
-                                } else {
-                                    startIndex
-                                }
-                                selectedArticleIndex = nextIndex
-                                scrollToSelectedArticle(nextIndex)
-                            }
-                            true
-                        }
-                        Key.K, Key.DirectionUp -> {
-                            if (articles.isNotEmpty()) {
-                                val currentSelectionVisible = isCurrentSelectionVisible()
-                                val startIndex = selectionStartIndex()
-                                val nextIndex = if (currentSelectionVisible) {
-                                    (startIndex - 1).coerceAtLeast(0)
-                                } else {
-                                    startIndex
-                                }
-                                selectedArticleIndex = nextIndex
-                                scrollToSelectedArticle(nextIndex)
-                            }
-                            true
-                        }
-                        Key.Enter, Key.O -> {
-                            selectedArticleOrFirst()?.let(::openArticle)
-                            true
-                        }
-                        Key.V -> {
-                            selectedArticleOrFirst()?.let { article ->
-                                safeHttpUrl(article.canonicalUrl)?.let { url ->
-                                    vm.markOpened(article)
-                                    openExternalUrl(context, url)
-                                }
-                            }
-                            true
-                        }
-                        Key.M -> {
-                            selectedArticleOrFirst()?.let { vm.patchState(it, isRead = !it.userState.isRead) }
-                            true
-                        }
-                        Key.S -> {
-                            selectedArticleOrFirst()?.let { vm.patchState(it, inReadingList = !it.userState.inReadingList) }
-                            true
-                        }
-                        Key.B -> {
-                            selectedArticleOrFirst()?.let { vm.patchState(it, isBookmarked = !it.userState.isBookmarked) }
-                            true
-                        }
-                        Key.R -> {
-                            scope.launch { vm.refreshFeedsAndReload() }
-                            true
-                        }
-                        Key.Slash -> {
-                            if (event.isShiftPressed) {
-                                showShortcutHelp = true
-                                true
-                            } else {
-                                false
-                            }
-                        }
-                        else -> false
-                    }
-                }
-            }
-            .focusRequester(focusRequester)
-            .focusable(),
+            // Ahead of the arrow keys' own focus movement.
+            .onKeyEvent { it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && onShortcut(it.nativeKeyEvent.toShortcutKey()) }
+            .focusRequester(selection.listFocus)
+            .focusTarget(),
     ) {
         Column(Modifier.fillMaxSize()) {
             FiloHeader(
@@ -429,8 +328,8 @@ fun ArticlesScreen(
                         itemsIndexed(articles, key = { _, article -> article.id }) { index, article ->
                             ArticleRow(
                                 article = article,
-                                modifier = Modifier.animateItem(),
-                                selected = index == selectedArticleIndex,
+                                modifier = Modifier.animateItem().then(selection.rowModifier(article.id)),
+                                selected = article.id == selection.selectedId,
                                 translations = translations,
                                 onOpenFeed = article.subscriptionIds.firstOrNull()?.let { subscriptionId ->
                                     { onOpenSubscription(subscriptionId) }
@@ -472,7 +371,7 @@ fun ArticlesScreen(
                         scope.launch {
                             vm.reload()
                             if (vm.hasNewArticles || vm.errorMessage != null) return@launch
-                            selectedArticleIndex = null
+                            selection.clear()
                             listState.scrollToItem(0)
                             vm.saveListPosition(0, 0)
                         }
@@ -523,34 +422,6 @@ fun ArticlesScreen(
             },
             onDismiss = { articleToOpenInBrowser = null },
         )
-    }
-
-    if (showShortcutHelp) {
-        ShortcutHelpDialog(
-            listOf(
-                "J / ↓  次の記事",
-                "K / ↑  前の記事",
-                "Enter / O  記事を開く",
-                "V  元記事を開く",
-                "M  既読／未読",
-                "S  リーディングリスト",
-                "B  ブックマーク",
-                "R  更新",
-                "Shift+A  すべて既読",
-                "?  この一覧",
-            ).map(AppStrings::get),
-        ) { showShortcutHelp = false }
-    }
-}
-
-@Composable
-fun ShortcutHelpDialog(lines: List<String>, onDismiss: () -> Unit) {
-    FiloDialog(
-        title = tr("ショートカット"),
-        onDismiss = onDismiss,
-        buttons = { FiloButton(tr("閉じる"), onDismiss) },
-    ) {
-        Text(lines.joinToString("\n"), fontSize = 14.sp, lineHeight = 25.sp, color = Filo.colors.text)
     }
 }
 
@@ -627,7 +498,7 @@ private fun ControlSection(label: String, top: androidx.compose.ui.unit.Dp = 16.
         fontSize = 12.sp,
         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         color = Filo.colors.muted,
-        modifier = Modifier.padding(top = top, bottom = 8.dp),
+        modifier = Modifier.padding(top = top, bottom = 8.dp).semantics { heading() },
     )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),

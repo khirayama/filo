@@ -1,5 +1,6 @@
 package com.filo.app.ui
 
+import androidx.compose.ui.semantics.Role
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +61,7 @@ fun SettingsScreen(
     var errorMessage by remember { mutableStateOf<AppText?>(null) }
     var importJob by remember { mutableStateOf<OpmlImportJob?>(null) }
     var createdToken by remember { mutableStateOf<CreatedApiToken?>(null) }
+    var showShortcuts by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var exportedBytes by remember { mutableStateOf<ByteArray?>(null) }
 
@@ -143,6 +145,16 @@ fun SettingsScreen(
             }
         }
     }
+
+    AnnounceEffect(
+        importJob?.let { job ->
+            when (job.status) {
+                "pending", "running" -> tr("インポート処理中…")
+                "completed" -> "${tr("インポート完了")} ${trf("追加 %d / スキップ %d / 失敗 %d", job.created ?: 0, job.skipped ?: 0, job.failed ?: 0)}"
+                else -> tr("インポート失敗")
+            }
+        },
+    )
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -254,6 +266,17 @@ fun SettingsScreen(
                         tr("リンクを常にブラウザで開く"),
                     )
                 }
+                SettingDivider()
+                SettingRow(
+                    tr("キーボードショートカット"),
+                    hint = tr("文字キーや数字キーだけで操作します。この端末だけの設定です。"),
+                    inline = true,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FiloButton(tr("一覧を表示"), { showShortcuts = true }, small = true)
+                        FiloSwitch(ShortcutPreference.enabled, { ShortcutPreference.set(context, it) }, tr("キーボードショートカット"))
+                    }
+                }
             }
 
             SettingSection(tr("翻訳")) {
@@ -269,7 +292,7 @@ fun SettingsScreen(
                             val checked = current.readableLanguages.contains(code)
                             FiloChip(AppStrings.languageName(code), checked, {
                                 update(readableLanguages = if (checked) current.readableLanguages - code else current.readableLanguages + code)
-                            })
+                            }, role = Role.Checkbox)
                         }
                     }
                 }
@@ -360,6 +383,7 @@ fun SettingsScreen(
         }
     }
 
+    if (showShortcuts) ShortcutHelpDialog(onDismiss = { showShortcuts = false })
     if (showDeleteConfirm) {
         FiloConfirmDialog(
             title = tr("アカウントを削除しますか？"),

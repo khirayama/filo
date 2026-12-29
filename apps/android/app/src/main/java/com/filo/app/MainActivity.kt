@@ -1,5 +1,22 @@
 package com.filo.app
 
+import com.filo.app.ui.toShortcutKey
+import com.filo.app.ui.filoButton
+import com.filo.app.ui.appShortcut
+import com.filo.app.ui.ShortcutPreference
+import com.filo.app.ui.ShortcutHelpDialog
+import com.filo.app.ui.ShortcutHandler
+import com.filo.app.ui.ShortcutDispatcher
+import com.filo.app.ui.LocalFieldLabel
+import com.filo.app.ui.AppShortcut
+import com.filo.app.ui.AppDestination
+import com.filo.app.ui.AnnouncerRegion
+import com.filo.app.ui.AnnounceEffect
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import android.view.KeyEvent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -102,6 +119,7 @@ class MainActivity : ComponentActivity() {
         receiveSharedUrl(intent)
         LanguagePreference.load(this)
         ThemePreference.load(this)
+        ShortcutPreference.load(this)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
@@ -112,6 +130,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = Filo.colors.bg,
                 ) {
+                    AnnouncerRegion()
                     AuthRoot(
                         sharedUrl = sharedUrls.firstOrNull(),
                         onSharedUrlConsumed = { if (sharedUrls.isNotEmpty()) sharedUrls.removeAt(0) },
@@ -120,6 +139,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // Keys that no focused control used (`ShortcutDispatcher`).
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        ShortcutDispatcher.dispatch(event.toShortcutKey()) || super.onKeyDown(keyCode, event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -283,6 +306,7 @@ private fun AuthScreen(
                         letterSpacing = (-0.045).em,
                         fontWeight = FontWeight.Bold,
                         color = colors.text,
+                        modifier = Modifier.semantics { heading() },
                     )
                     Text(
                         when (uiState.mode) {
@@ -349,7 +373,7 @@ private fun AuthScreen(
 private fun AuthField(label: String, hint: String? = null, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Filo.colors.text)
-        content()
+        CompositionLocalProvider(LocalFieldLabel provides label, content = content)
         if (hint != null) Text(hint, fontSize = 12.sp, color = Filo.colors.muted)
     }
 }
@@ -430,6 +454,7 @@ private fun PasswordField(
 @Composable
 private fun AuthNotice(message: String, error: Boolean) {
     val colors = Filo.colors
+    AnnounceEffect(message)
     Text(
         message,
         fontSize = 13.sp,
@@ -452,14 +477,14 @@ private fun AuthPrimaryButton(text: String, isLoading: Boolean, onClick: () -> U
             .heightIn(min = 54.dp)
             .shadow(12.dp, shape, ambientColor = colors.accent, spotColor = colors.accent)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(colors.accent, Color(0xFF7658E8))))
-            .clickable(enabled = !isLoading, onClick = onClick)
+            .background(Brush.linearGradient(listOf(colors.primary, Color(0xFF7658E8))))
+            .filoButton(enabled = !isLoading, onClick = onClick)
             .padding(start = 19.dp, end = 17.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (isLoading) tr("処理中…") else text, color = colors.onAccent, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-        if (isLoading) FiloSpinnerMark() else Text("↗", color = colors.onAccent, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+        Text(if (isLoading) tr("処理中…") else text, color = colors.onPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+        if (isLoading) FiloSpinnerMark() else Text("↗", color = colors.onPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.clearAndSetSemantics {})
     }
 }
 
@@ -472,7 +497,7 @@ private fun AuthLink(label: String, onClick: () -> Unit) {
         color = Filo.colors.accent,
         modifier = Modifier
             .clip(RoundedCornerShape(Filo.RadiusSm))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 6.dp),
     )
 }
@@ -494,6 +519,8 @@ private fun RssNavigation(
     val currentRoute = currentBackStackEntry?.destination?.route
     val isReadingBrowser = currentRoute?.startsWith("reading") == true
     var drawerOpen by remember { mutableStateOf(false) }
+    var showShortcutHelp by remember { mutableStateOf(false) }
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
     fun navigateSingleTop(route: String) {
         navController.navigate(route) {
@@ -509,6 +536,44 @@ private fun RssNavigation(
             launchSingleTop = true
         }
     }
+
+    fun selectView(tagId: Int?, readingList: Boolean, bookmarked: Boolean) {
+        articlesModel.selectedTagId = tagId
+        articlesModel.readingListOnly = readingList
+        articlesModel.bookmarkedOnly = bookmarked
+        navController.popBackStack("articles", false)
+    }
+
+    ShortcutHandler { key ->
+        val shortcut = appShortcut(key)
+        when {
+            shortcut == null || currentRoute?.startsWith("accountDeletion") == true -> false
+            shortcut == AppShortcut.Back -> {
+                // Escape goes back but, unlike the system back, never leaves the app.
+                val canGoBack = drawerOpen || currentRoute != "articles"
+                if (canGoBack) backDispatcher?.onBackPressed()
+                canGoBack
+            }
+            !ShortcutPreference.enabled || drawerOpen -> false
+            shortcut is AppShortcut.Navigate -> {
+                when (shortcut.destination) {
+                    AppDestination.AllArticles -> selectView(null, readingList = false, bookmarked = false)
+                    AppDestination.ReadingList -> selectView(null, readingList = true, bookmarked = false)
+                    AppDestination.Bookmarks -> selectView(null, readingList = false, bookmarked = true)
+                    AppDestination.Subscriptions -> navigateFromSidebar("subscriptions")
+                    AppDestination.Tags -> navigateFromSidebar("tags")
+                    AppDestination.Status -> navigateFromSidebar("status")
+                    AppDestination.Settings -> navigateFromSidebar("settings")
+                }
+                true
+            }
+            else -> {
+                showShortcutHelp = true
+                true
+            }
+        }
+    }
+    if (showShortcutHelp) ShortcutHelpDialog(onDismiss = { showShortcutHelp = false })
 
     LaunchedEffect(currentBackStackEntry?.destination?.route) {
         currentBackStackEntry?.destination?.route?.let { route ->
@@ -560,12 +625,7 @@ private fun RssNavigation(
                     activeSubscriptionId = currentBackStackEntry?.arguments?.getString("id")?.toIntOrNull(),
                     onClose = onClose,
                     onSelectView = { tagId, readingList, bookmarked ->
-                        go {
-                            articlesModel.selectedTagId = tagId
-                            articlesModel.readingListOnly = readingList
-                            articlesModel.bookmarkedOnly = bookmarked
-                            navController.popBackStack("articles", false)
-                        }
+                        go { selectView(tagId, readingList, bookmarked) }
                     },
                     onOpenSubscription = { go { navigateFromSidebar("subscription/$it") } },
                     onOpenAddFeed = { go { navigateSingleTop("addFeed") } },

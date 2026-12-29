@@ -1,5 +1,13 @@
 package com.filo.app.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.focusGroup
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -84,6 +92,21 @@ fun FiloDrawer(
     LaunchedEffect(drawerState) {
         snapshotFlow { drawerState.currentValue }.collect { currentOnOpenChange(it == DrawerValue.Open) }
     }
+    // The keyboard follows the drawer: into it when it opens, back to the menu
+    // button when it closes, and never to the side that is out of sight.
+    val drawerFocus = remember { FocusRequester() }
+    val menuFocus = remember { FocusRequester() }
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(open) {
+        if (open) {
+            withFrameNanos { }
+            runCatching { drawerFocus.requestFocus() }
+        } else if (wasOpen) {
+            withFrameNanos { }
+            runCatching { menuFocus.requestFocus() }
+        }
+        wasOpen = open
+    }
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = gesturesEnabled || open,
@@ -97,10 +120,25 @@ fun FiloDrawer(
                     .graphicsLayer {
                         shadowElevation = if (drawerState.currentOffset > -size.width) 32.dp.toPx() else 0f
                     }
-                    .background(colors.sidebar),
+                    .background(colors.sidebar)
+                    .focusRequester(drawerFocus)
+                    .focusProperties { onEnter = { if (!open) cancelFocusChange() } }
+                    .focusGroup(),
             ) { drawerContent() }
         },
-        content = content,
+        content = {
+            Box(
+                Modifier
+                    .focusProperties { onEnter = { if (open) cancelFocusChange() } }
+                    .focusGroup(),
+            ) {
+                CompositionLocalProvider(
+                    LocalShortcutsBlocked provides open,
+                    LocalMenuFocus provides menuFocus,
+                    content = content,
+                )
+            }
+        },
     )
     // Registered after the content so it wins over the navigation back stack.
     BackHandler(enabled = open) { onOpenChange(false) }
@@ -223,7 +261,7 @@ fun SidebarNav(
                         .padding(start = Filo.SbInset + Filo.SbNudge, end = Filo.SbInset),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(tr("フィード"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.muted)
+                    Text(tr("フィード"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.muted, modifier = Modifier.semantics { heading() })
                 }
                 val groups = tags.map { tag -> tag to subscriptions.filter { it.tagIds.contains(tag.id) } } +
                     listOf<Pair<Tag?, List<Subscription>>>(null to subscriptions.filter { it.tagIds.isEmpty() })
@@ -295,14 +333,15 @@ private val FoldEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 private val ChevronEasing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 @Composable
-private fun navRowModifier(active: Boolean, onClick: (() -> Unit)?): Modifier {
+private fun navRowModifier(active: Boolean, onClick: () -> Unit): Modifier {
     val colors = Filo.colors
     return Modifier
         .fillMaxWidth()
         .heightIn(min = Filo.SbRow)
         .clip(RoundedCornerShape(Filo.SbRadius))
         .background(if (active) colors.accentSoft else Color.Transparent)
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .clickable(role = Role.Button, onClick = onClick)
+        .semantics { if (active) selected = true }
 }
 
 @Composable
@@ -323,6 +362,7 @@ private fun NavLabel(label: String, active: Boolean, modifier: Modifier, muted: 
 @Composable
 private fun NavCount(count: Int, active: Boolean) {
     if (count > 0) {
+        val label = trf("未読%d件", count)
         Text(
             "$count",
             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
@@ -330,7 +370,7 @@ private fun NavCount(count: Int, active: Boolean) {
             color = if (active) Filo.colors.text else Filo.colors.muted,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.widthIn(min = Filo.SbIcon),
+            modifier = Modifier.widthIn(min = Filo.SbIcon).semantics { contentDescription = label },
         )
     }
 }
@@ -396,7 +436,10 @@ private fun NavGroupRow(
 ) {
     val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f, tween(200, easing = ChevronEasing), label = "chevron")
     // The untagged group has no list of its own: the whole row expands.
-    Box(navRowModifier(active, onClick ?: onToggle)) {
+    Box(
+        navRowModifier(active, onClick ?: onToggle)
+            .then(if (onClick == null) Modifier.disclosure(expanded, onToggle) else Modifier),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -408,13 +451,19 @@ private fun NavGroupRow(
             NavLabel(label, active, Modifier.weight(1f), muted = onClick == null)
             NavCount(count, active)
         }
-        NavIconButton(
-            FiloIconName.ChevronRight,
-            label = "$label: ${if (expanded) tr("折りたたむ") else tr("展開")}",
-            onClick = onToggle,
-            modifier = Modifier.align(Alignment.CenterStart),
-            rotation = chevronRotation,
-        )
+        if (onClick == null) {
+            Box(Modifier.align(Alignment.CenterStart).size(Filo.SbRow), contentAlignment = Alignment.Center) {
+                FiloIcon(FiloIconName.ChevronRight, size = Filo.SbIcon, stroke = NavIconStroke, modifier = Modifier.rotate(chevronRotation))
+            }
+        } else {
+            NavIconButton(
+                FiloIconName.ChevronRight,
+                label = "$label: ${if (expanded) tr("折りたたむ") else tr("展開")}",
+                onClick = onToggle,
+                modifier = Modifier.align(Alignment.CenterStart).disclosure(expanded, onToggle),
+                rotation = chevronRotation,
+            )
+        }
     }
 }
 

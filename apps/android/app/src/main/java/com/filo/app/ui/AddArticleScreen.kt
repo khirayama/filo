@@ -1,5 +1,6 @@
 package com.filo.app.ui
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,8 @@ import kotlinx.coroutines.launch
 fun AddArticleScreen(initialUrl: String, onBack: () -> Unit, onSaved: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var url by remember(initialUrl) { mutableStateOf(initialUrl) }
+    // A shared page arrives with its URL filled in; there is nothing to type.
+    val urlFocus = rememberInitialFocus(enabled = initialUrl.isBlank())
     var isSubmitting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<AppText?>(null) }
 
@@ -71,7 +74,7 @@ fun AddArticleScreen(initialUrl: String, onBack: () -> Unit, onSaved: (() -> Uni
                     placeholder = "https://example.com/article",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done, autoCorrectEnabled = false),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(urlFocus),
                 )
             }
             Row {

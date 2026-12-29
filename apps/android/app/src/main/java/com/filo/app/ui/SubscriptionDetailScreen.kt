@@ -1,9 +1,11 @@
 package com.filo.app.ui
 
+import androidx.compose.ui.semantics.Role
+import android.view.KeyEvent
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,15 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
@@ -87,11 +81,11 @@ fun SubscriptionDetailScreen(
     val saved: SubscriptionDetailState = viewModel()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val focusRequester = remember { FocusRequester() }
     var subscription by saved::subscription
     var allTags by saved::allTags
     var articles by saved::articles
     val listState = rememberLazyListState()
+    val selection = rememberArticleSelection(listState, articles)
     var isLoadingNewArticles by remember { mutableStateOf(false) }
     var hasNewArticles by saved::hasNewArticles
     var newArticleBaseline by saved::baseline
@@ -120,11 +114,6 @@ fun SubscriptionDetailScreen(
     var showFeedUrl by remember { mutableStateOf(false) }
     var articleToOpenInBrowser by remember { mutableStateOf<ArticleListItem?>(null) }
     var subscriptionActionsMenuOpen by remember { mutableStateOf(false) }
-    var showShortcutHelp by remember { mutableStateOf(false) }
-    var selectedArticleIndex by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(articles.size) {
-        selectedArticleIndex = selectedArticleIndex?.let { if (articles.isEmpty()) null else it.coerceAtMost(articles.lastIndex) }
-    }
     val pendingArticles = remember(subscriptionId) { mutableSetOf<Int>() }
     val articleGeneration = remember(subscriptionId) { AtomicLong(0L) }
 
@@ -251,6 +240,7 @@ fun SubscriptionDetailScreen(
             ),
             keepInList,
         )
+        if (!keepInList) announceArticleState(isRead, inReadingList, isBookmarked)
         scope.launch {
             try {
                 val state = when {
@@ -392,49 +382,36 @@ fun SubscriptionDetailScreen(
         return
     }
 
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Box(modifier = Modifier.fillMaxSize().onKeyEvent { event ->
-        if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed ||
-            showRename || showFeedUrl || showUnsubscribe || showMarkAllConfirm || subscriptionActionsMenuOpen || showShortcutHelp) return@onKeyEvent false
-        if (event.isShiftPressed && event.key == Key.A) {
-            if (event.nativeKeyEvent.repeatCount == 0 && markAllUpToArticleId != null) showMarkAllConfirm = true
-            return@onKeyEvent true
-        }
-        val navigation = event.key == Key.J || event.key == Key.K || event.key == Key.DirectionDown || event.key == Key.DirectionUp
-        if (event.nativeKeyEvent.repeatCount > 0 && !navigation) return@onKeyEvent false
-        if (navigation) {
-            if (articles.isNotEmpty()) {
-                val visibleIds = listState.layoutInfo.visibleItemsInfo.map { it.key }.toSet()
-                val selected = selectedArticleIndex?.takeIf { it in articles.indices && articles[it].id in visibleIds }
-                val firstVisible = articles.indexOfFirst { it.id in visibleIds }.coerceAtLeast(0)
-                val delta = if (event.key == Key.J || event.key == Key.DirectionDown) 1 else -1
-                val next = (selected?.plus(delta) ?: firstVisible).coerceIn(0, articles.lastIndex)
-                selectedArticleIndex = next
-                val headers = (if (subscription != null) 1 else 0) + (if (isRefreshingFeed) 1 else 0) + (if (errorMessage != null) 1 else 0)
-                scope.launch { listState.animateScrollToItem(headers + next) }
-            }
-            true
-        } else if (event.isShiftPressed && event.key == Key.Slash) {
-            showShortcutHelp = true
-            true
-        } else if (event.key == Key.R && !event.isShiftPressed) {
-            scope.launch { refreshFeedAndReload() }; true
-        } else if (event.key == Key.Enter || event.key == Key.O || event.key == Key.V || event.key == Key.M || event.key == Key.S || event.key == Key.B) {
-            val index = (selectedArticleIndex ?: 0).coerceIn(0, (articles.size - 1).coerceAtLeast(0))
-            val article = articles.getOrNull(index)
-            if (article != null) {
-                selectedArticleIndex = index
-                when (event.key) {
-                    Key.Enter, Key.O -> openArticle(article, external = false)
-                    Key.V -> openArticle(article, external = true)
-                    Key.M -> patchState(article, isRead = !article.userState.isRead)
-                    Key.S -> patchState(article, inReadingList = !article.userState.inReadingList)
-                    Key.B -> patchState(article, isBookmarked = !article.userState.isBookmarked)
+    fun onShortcut(key: ShortcutKey): Boolean {
+        if (!ShortcutPreference.enabled) return false
+        when (val shortcut = articleShortcut(key) ?: return false) {
+            ArticleShortcut.Next -> selection.move(1)
+            ArticleShortcut.Previous -> selection.move(-1)
+            ArticleShortcut.Refresh -> scope.launch { refreshFeedAndReload() }
+            ArticleShortcut.MarkAll -> if (markAllUpToArticleId != null) showMarkAllConfirm = true
+            else -> selection.selectedOrFirst(articles)?.let { article ->
+                when (shortcut) {
+                    ArticleShortcut.Open -> openArticle(article, external = false)
+                    ArticleShortcut.External -> openArticle(article, external = true)
+                    ArticleShortcut.Read -> patchState(article, isRead = !article.userState.isRead)
+                    ArticleShortcut.ReadingList -> patchState(article, inReadingList = !article.userState.inReadingList)
+                    else -> patchState(article, isBookmarked = !article.userState.isBookmarked)
                 }
             }
-            true
-        } else false
-    }.focusRequester(focusRequester).focusable()) {
+        }
+        return true
+    }
+    ShortcutHandler(::onShortcut)
+
+    LaunchedEffect(Unit) { selection.takeFocus() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            // Ahead of the arrow keys' own focus movement.
+            .onKeyEvent { it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && onShortcut(it.nativeKeyEvent.toShortcutKey()) }
+            .focusRequester(selection.listFocus)
+            .focusTarget(),
+    ) {
         Column(Modifier.fillMaxSize()) {
             FiloHeader(
                 title = subscription?.displayTitle.orEmpty(),
@@ -547,6 +524,7 @@ fun SubscriptionDetailScreen(
                                         active = false,
                                         onClick = { onSelectTag(tag.id) },
                                         dotColor = tag.color?.let { parseTagColor(it) },
+                                        role = Role.Button,
                                     )
                                 }
                                 TagPicker(allTags, sub.tagIds, ::updateTags, asButton = true)
@@ -582,8 +560,8 @@ fun SubscriptionDetailScreen(
                         itemsIndexed(articles, key = { _, article -> article.id }) { index, article ->
                             ArticleRow(
                                 article = article,
-                                modifier = Modifier.animateItem(),
-                                selected = index == selectedArticleIndex,
+                                modifier = Modifier.animateItem().then(selection.rowModifier(article.id)),
+                                selected = article.id == selection.selectedId,
                                 showFeed = false,
                                 translations = translations,
                                 onOpen = { openArticle(article, external = false) },
@@ -646,13 +624,6 @@ fun SubscriptionDetailScreen(
         )
     }
 
-    if (showShortcutHelp) {
-        ShortcutHelpDialog(listOf(
-            "J / ↓  次の記事", "K / ↑  前の記事", "Enter / O  記事を開く", "V  元記事を開く",
-            "M  既読／未読", "S  リーディングリスト", "B  ブックマーク", "R  更新", "Shift+A  すべて既読", "?  この一覧",
-        ).map(AppStrings::get)) { showShortcutHelp = false }
-    }
-
     if (showRename) {
         FiloDialog(
             title = tr("購読名を変更"),
@@ -675,6 +646,7 @@ fun SubscriptionDetailScreen(
                 renameText,
                 { renameText = it },
                 placeholder = tr("空欄でフィード名に戻す"),
+                label = tr("購読名を変更"),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

@@ -1,5 +1,10 @@
 package com.filo.app.ui
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -100,13 +105,35 @@ fun ArticleRow(
     val toggleReadingList = withTick(onToggleReadingList)
     val toggleBookmark = withTick(onToggleBookmark)
 
+    // The weight, color and marks say this to the eye. The row offers its
+    // actions to TalkBack itself, wherever their buttons are shown.
+    val stateText = listOfNotNull(
+        tr(if (isRead) "既読" else "未読"),
+        tr("リーディングリスト").takeIf { article.userState.inReadingList },
+        tr("ブックマーク").takeIf { article.userState.isBookmarked },
+    ).joinToString(", ")
+    val rowActions = listOfNotNull(
+        toggleRead?.let { action -> CustomAccessibilityAction(readLabel(article)) { action(); true } },
+        toggleReadingList?.let { action -> CustomAccessibilityAction(readingListLabel(article)) { action(); true } },
+        toggleBookmark?.let { action -> CustomAccessibilityAction(bookmarkLabel(article)) { action(); true } },
+    )
+
     // The whole row opens the article and shows the press; the feed label,
     // translation toggle and actions inside it keep their own taps.
     val rowModifier = Modifier
         .fillMaxWidth()
         .then(if (isDesktop) Modifier.hoverable(hoverInteractionSource) else Modifier)
         .background(if (active) colors.rowHover else colors.bg)
-        .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
+        .combinedClickable(
+            onClickLabel = tr("記事を開く"),
+            onLongClickLabel = tr("ブラウザで開く"),
+            onLongClick = onLongPress,
+            onClick = onOpen,
+        )
+        .semantics {
+            stateDescription = stateText
+            customActions = rowActions
+        }
         .drawBehind {
             if (selected) drawRect(colors.accent, size = size.copy(width = 3.dp.toPx()))
         }
@@ -114,7 +141,7 @@ fun ArticleRow(
 
     val title: @Composable (Modifier, Boolean) -> Unit = { titleModifier, singleLine ->
         Text(
-            displayTitle,
+            textInLanguage(displayTitle, article.sourceLanguage.takeIf { showOriginal || !isTranslated }),
             fontSize = if (singleLine) 14.sp else 15.sp,
             lineHeight = if (singleLine) 20.sp else 22.sp,
             fontWeight = if (isRead) FontWeight.Normal else FontWeight.SemiBold,
@@ -131,7 +158,7 @@ fun ArticleRow(
             color = colors.muted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = feedModifier.then(if (onOpenFeed != null) Modifier.clickable(onClick = onOpenFeed) else Modifier),
+            modifier = feedModifier.then(if (onOpenFeed != null) Modifier.clickable(role = Role.Button, onClick = onOpenFeed) else Modifier),
         )
     }
     val date: @Composable () -> Unit = {
@@ -144,7 +171,7 @@ fun ArticleRow(
     if (isDesktop) {
         // One dense line per article; the toggles replace the date on hover.
         Row(
-            modifier = modifier.then(rowModifier).height(40.dp).padding(horizontal = 24.dp),
+            modifier = modifier.then(rowModifier).heightIn(min = 40.dp).padding(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -221,23 +248,33 @@ fun ArticleRow(
 @Composable
 private fun TranslationToggle(showOriginal: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)?) {
     val shape = RoundedCornerShape(4.dp)
-    val label = tr(if (showOriginal) "原文" else "翻訳")
+    val label = if (showOriginal) "${tr("原文")}: ${tr("翻訳を表示")}" else "${tr("翻訳")}: ${tr("原文を表示")}"
     // The label names what the title currently shows. Both labels are stacked
     // so the toggle width never changes.
     Box(
         modifier = modifier
-            .height(18.dp)
+            .heightIn(min = 18.dp)
             .clip(shape)
-            .border(1.dp, Filo.colors.border, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .clearAndSetSemantics { contentDescription = label }
+            .border(1.dp, Filo.colors.control, shape)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .semantics { contentDescription = label }
             .padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(tr("翻訳"), fontSize = 10.sp, lineHeight = 16.sp, color = Filo.colors.muted, modifier = Modifier.alpha(if (showOriginal) 0f else 1f))
-        Text(tr("原文"), fontSize = 10.sp, lineHeight = 16.sp, color = Filo.colors.muted, modifier = Modifier.alpha(if (showOriginal) 1f else 0f))
+        Text(tr("翻訳"), fontSize = 10.sp, lineHeight = 16.sp, color = Filo.colors.muted, modifier = Modifier.alpha(if (showOriginal) 0f else 1f).clearAndSetSemantics {})
+        Text(tr("原文"), fontSize = 10.sp, lineHeight = 16.sp, color = Filo.colors.muted, modifier = Modifier.alpha(if (showOriginal) 1f else 0f).clearAndSetSemantics {})
     }
 }
+
+@Composable
+private fun readLabel(article: ArticleListItem) = tr(if (article.userState.isRead) "未読にする" else "既読にする")
+
+@Composable
+private fun readingListLabel(article: ArticleListItem) =
+    tr(if (article.userState.inReadingList) "リーディングリストから削除" else "リーディングリストに追加")
+
+@Composable
+private fun bookmarkLabel(article: ArticleListItem) = tr(if (article.userState.isBookmarked) "ブックマークを解除" else "ブックマーク")
 
 @Composable
 private fun ArticleActions(
@@ -257,7 +294,7 @@ private fun ArticleActions(
         if (onToggleRead != null) {
             FiloIconButton(
                 FiloIconName.CheckCircle,
-                tr(if (state.isRead) "未読にする" else "既読にする"),
+                readLabel(article),
                 onToggleRead,
                 tint = if (state.isRead) colors.accent else null,
                 filled = false,
@@ -266,7 +303,7 @@ private fun ArticleActions(
         if (onToggleReadingList != null) {
             FiloIconButton(
                 FiloIconName.QueueAdd,
-                tr(if (state.inReadingList) "リーディングリストから削除" else "リーディングリストに追加"),
+                readingListLabel(article),
                 onToggleReadingList,
                 active = state.inReadingList,
                 tint = if (state.inReadingList) colors.accent else null,
@@ -275,7 +312,7 @@ private fun ArticleActions(
         if (onToggleBookmark != null) {
             FiloIconButton(
                 FiloIconName.Bookmark,
-                tr(if (state.isBookmarked) "ブックマークを解除" else "ブックマーク"),
+                bookmarkLabel(article),
                 onToggleBookmark,
                 active = state.isBookmarked,
                 tint = if (state.isBookmarked) colors.star else null,

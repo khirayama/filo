@@ -1,5 +1,8 @@
 package com.filo.app.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -157,6 +160,7 @@ fun StatusScreen(onOpenMenu: (() -> Unit)?, onOpenSubscription: (Int) -> Unit) {
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Filo.colors.text,
+                        modifier = Modifier.semantics { heading() },
                     )
                 }
                 if (s.subscriptionStatuses.isEmpty()) {
@@ -248,7 +252,7 @@ private fun StatGrid(status: StatusOverview) {
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier) {
     val isDesktop = LocalFiloIsDesktop.current
-    Column(modifier.padding(if (isDesktop) 16.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.semantics(mergeDescendants = true) {}.padding(if (isDesktop) 16.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, fontSize = 12.sp, color = Filo.colors.muted)
         Text(
             value,
@@ -292,7 +296,7 @@ private fun StatusRow(
                 color = colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable(onClick = onOpen),
+                modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -315,6 +319,7 @@ private fun StatusRow(
             onRefresh,
             size = 16.dp,
             enabled = refreshEnabled,
+            context = sub.feedTitle,
         )
     }
 }

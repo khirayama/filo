@@ -303,6 +303,8 @@ class ArticlesViewModel : ViewModel() {
             mapOf("article_id" to article.id),
         )
         applyState(article.id, optimistic, keepInList)
+        // Opening marks read on its own; only an action the user took is spoken.
+        if (!keepInList) announceArticleState(isRead, inReadingList, isBookmarked)
         applyUnreadDelta(before = before, after = optimistic, subscriptionIds = article.subscriptionIds)
         viewModelScope.launch {
             try {

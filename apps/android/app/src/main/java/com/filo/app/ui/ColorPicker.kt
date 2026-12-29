@@ -1,5 +1,18 @@
 package com.filo.app.ui
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.LocalIndication
+import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -49,6 +62,17 @@ fun FiloColorPickerDialog(initial: String?, onDismiss: () -> Unit, onPick: (Stri
     val shape = RoundedCornerShape(Filo.Radius)
     val label = tr("色")
 
+    val squareSource = remember { MutableInteractionSource() }
+    val hueSource = remember { MutableInteractionSource() }
+    val squareState = trf("彩度 %1\$d%%、明るさ %2\$d%%", (saturation * 100).roundToInt(), (brightness * 100).roundToInt())
+    val squareActions = listOf(
+        CustomAccessibilityAction(tr("彩度を上げる")) { saturation = (saturation + 0.1f).coerceAtMost(1f); true },
+        CustomAccessibilityAction(tr("彩度を下げる")) { saturation = (saturation - 0.1f).coerceAtLeast(0f); true },
+        CustomAccessibilityAction(tr("明るくする")) { brightness = (brightness + 0.1f).coerceAtMost(1f); true },
+        CustomAccessibilityAction(tr("暗くする")) { brightness = (brightness - 0.1f).coerceAtLeast(0f); true },
+    )
+    val hueLabel = tr("色相")
+
     FiloDialog(
         title = label,
         onDismiss = onDismiss,
@@ -68,8 +92,16 @@ fun FiloColorPickerDialog(initial: String?, onDismiss: () -> Unit, onPick: (Stri
                 .clip(shape)
                 .background(Brush.horizontalGradient(listOf(Color.White, Color.hsv(hue, 1f, 1f))))
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
-                .border(1.dp, colors.border, shape)
-                .semantics { contentDescription = label }
+                .border(1.dp, colors.control, shape)
+                .colorKeys(squareSource) { x, y ->
+                    saturation = (saturation + x * COLOR_STEP).coerceIn(0f, 1f)
+                    brightness = (brightness + y * COLOR_STEP).coerceIn(0f, 1f)
+                }
+                .semantics {
+                    contentDescription = label
+                    stateDescription = squareState
+                    customActions = squareActions
+                }
                 .pointerInput(Unit) { detectTapGestures { pickArea(it, size.width, size.height) } }
                 .pointerInput(Unit) {
                     detectDragGestures(onDragStart = { pickArea(it, size.width, size.height) }) { change, _ ->
@@ -92,7 +124,13 @@ fun FiloColorPickerDialog(initial: String?, onDismiss: () -> Unit, onPick: (Stri
                 .height(24.dp)
                 .clip(shape)
                 .background(Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 1f, 1f) }))
-                .border(1.dp, colors.border, shape)
+                .border(1.dp, colors.control, shape)
+                .colorKeys(hueSource) { x, _ -> hue = (hue + x * 360 * COLOR_STEP).coerceIn(0f, 360f) }
+                .semantics {
+                    contentDescription = hueLabel
+                    progressBarRangeInfo = ProgressBarRangeInfo(hue, 0f..360f)
+                    setProgress { value -> hue = value.coerceIn(0f, 360f); true }
+                }
                 .pointerInput(Unit) { detectTapGestures { pickHue(it.x, size.width) } }
                 .pointerInput(Unit) {
                     detectDragGestures(onDragStart = { pickHue(it.x, size.width) }) { change, _ ->
@@ -122,3 +160,22 @@ fun FiloColorPickerDialog(initial: String?, onDismiss: () -> Unit, onPick: (Stri
 }
 
 private fun hexColor(color: Color): String = String.format("#%06X", color.toArgb() and 0xFFFFFF)
+
+private const val COLOR_STEP = 0.02f
+
+/** The arrow keys, as steps to the right and up. */
+@Composable
+private fun Modifier.colorKeys(source: MutableInteractionSource, onStep: (x: Int, y: Int) -> Unit): Modifier = this
+    .onKeyEvent { event ->
+        val (x, y) = when (event.nativeKeyEvent.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> -1 to 0
+            KeyEvent.KEYCODE_DPAD_RIGHT -> 1 to 0
+            KeyEvent.KEYCODE_DPAD_UP -> 0 to 1
+            KeyEvent.KEYCODE_DPAD_DOWN -> 0 to -1
+            else -> return@onKeyEvent false
+        }
+        if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) onStep(x, y)
+        true
+    }
+    .focusable(interactionSource = source)
+    .indication(source, LocalIndication.current)

@@ -1,5 +1,13 @@
 package com.filo.app.ui
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.input.key.onKeyEvent
+import android.view.KeyEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -102,6 +110,8 @@ data class FiloColors(
     val surface: Color,
     val text: Color,
     val border: Color,
+    /** The edge of a field or switch: 3:1 against the page (WCAG 1.4.11). */
+    val control: Color,
     val mutedBorder: Color,
     val muted: Color,
     val danger: Color,
@@ -131,15 +141,16 @@ val LightFiloColors = FiloColors(
     surface = Color(0xFFFFFFFF),
     text = Color(0xFF1D1D1F),
     border = Color(0xFFD4D4D8),
+    control = Color(0xFF8A8A92),
     mutedBorder = Color(0xFFE7E7EA),
-    muted = Color(0xFF6E6E76),
+    muted = Color(0xFF68686F),
     danger = Color(0xFFB3261E),
     dangerBg = Color(0xFFFDECEA),
     accent = Color(0xFF1A56DB),
     onAccent = Color(0xFFFFFFFF),
     primary = Color(0xFF1A56DB),
     onPrimary = Color(0xFFFFFFFF),
-    star = Color(0xFFD99400),
+    star = Color(0xFFB57700),
     ok = Color(0xFF2F6A3D),
     okBg = Color(0xFFE3F6E8),
     warn = Color(0xFF8A5D00),
@@ -157,6 +168,7 @@ val DarkFiloColors = FiloColors(
     surface = Color(0xFF1F2227),
     text = Color(0xFFE6E6E8),
     border = Color(0xFF41454D),
+    control = Color(0xFF70767F),
     mutedBorder = Color(0xFF2C2F35),
     muted = Color(0xFF9AA0A8),
     danger = Color(0xFFEF7B74),
@@ -247,7 +259,7 @@ fun FiloTheme(content: @Composable () -> Unit) {
             surfaceContainer = colors.surface,
             surfaceContainerHigh = colors.surface,
             surfaceContainerHighest = colors.surface,
-            outline = colors.border,
+            outline = colors.control,
             outlineVariant = colors.mutedBorder,
             error = colors.danger,
             onError = colors.bg,
@@ -267,7 +279,11 @@ fun FiloTheme(content: @Composable () -> Unit) {
             titleSmall = TextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold),
         ),
     ) {
-        CompositionLocalProvider(LocalFiloColors provides colors, content = content)
+        CompositionLocalProvider(
+            LocalFiloColors provides colors,
+            LocalIndication provides FiloIndication(ring = colors.accent, inner = colors.bg),
+            content = content,
+        )
     }
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -304,6 +320,8 @@ fun FiloHeader(
     val gutter = if (isDesktop) Filo.DesktopGutter else Filo.Gutter
     Row(
         modifier = modifier
+            // TalkBack says where it is when a screen opens or a view changes in place.
+            .semantics { paneTitle = title }
             .fillMaxWidth()
             .height(if (isDesktop) Filo.DesktopHeaderHeight else Filo.HeaderHeight)
             .background(colors.bg)
@@ -313,7 +331,7 @@ fun FiloHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (lead) {
-            HeaderLead.Menu -> FiloIconButton(FiloIconName.Menu, tr("メニュー"), onLead)
+            HeaderLead.Menu -> FiloIconButton(FiloIconName.Menu, tr("メニュー"), onLead, modifier = Modifier.focusRequester(LocalMenuFocus.current))
             HeaderLead.Back -> FiloIconButton(FiloIconName.Back, tr("戻る"), onLead)
             HeaderLead.None -> Unit
         }
@@ -363,6 +381,8 @@ fun FiloIconButton(
     expanded: Boolean = false,
     // A dot on the icon: something behind this button is not at its default.
     indicator: Boolean = false,
+    // What the action applies to, where the same button repeats down a list.
+    context: String? = null,
 ) {
     val colors = Filo.colors
     Box(
@@ -370,8 +390,8 @@ fun FiloIconButton(
             .size(maxOf(size + 14.dp, Filo.TouchTarget))
             .clip(RoundedCornerShape(Filo.Radius))
             .background(if (expanded) colors.pressed else Color.Transparent)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
+            .filoButton(enabled, onClick = onClick)
+            .semantics { contentDescription = if (context != null) "$label: $context" else label },
         contentAlignment = Alignment.Center,
     ) {
         FiloIcon(
@@ -405,6 +425,8 @@ fun FiloButton(
     small: Boolean = false,
     icon: FiloIconName? = null,
     enabled: Boolean = true,
+    // Spoken in place of the text, where that alone does not say what it acts on.
+    label: String? = null,
 ) {
     val colors = Filo.colors
     val shape = RoundedCornerShape(if (small) Filo.RadiusSm else Filo.Radius)
@@ -424,7 +446,7 @@ fun FiloButton(
     }
     val border = when (kind) {
         ButtonKind.Secondary -> colors.border
-        ButtonKind.Danger -> colors.danger.copy(alpha = 0.45f)
+        ButtonKind.Danger -> colors.danger
         else -> Color.Transparent
     }
     Row(
@@ -434,7 +456,8 @@ fun FiloButton(
             .clip(shape)
             .background(background)
             .border(1.dp, border, shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .filoButton(enabled, onClick = onClick)
+            .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
             .padding(horizontal = if (small) 10.dp else 14.dp),
         horizontalArrangement = Arrangement.spacedBy(if (small) 4.dp else 6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -457,15 +480,24 @@ fun FiloChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     dotColor: Color? = null,
+    // RadioButton: one of a group. Checkbox: any number. Button: goes somewhere.
+    role: Role = Role.RadioButton,
 ) {
     val colors = Filo.colors
+    val indication = FiloIndication(ring = colors.accent, inner = colors.bg, radius = Filo.ControlHeightSm)
     Row(
         modifier = modifier
             .heightIn(min = Filo.ControlHeightSm)
             .clip(CircleShape)
             .background(if (active) colors.accentSoft else Color.Transparent)
-            .border(1.dp, if (active) colors.accent.copy(alpha = 0.45f) else colors.border, CircleShape)
-            .selectable(selected = active, role = Role.Checkbox, onClick = onClick)
+            .border(1.dp, if (active) colors.accent else colors.border, CircleShape)
+            .then(
+                when (role) {
+                    Role.Checkbox -> Modifier.toggleable(active, interactionSource = null, indication = indication, role = role, onValueChange = { onClick() })
+                    Role.Button -> Modifier.clickable(interactionSource = null, indication = indication, role = role, onClick = onClick)
+                    else -> Modifier.selectable(active, interactionSource = null, indication = indication, role = role, onClick = onClick)
+                },
+            )
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -495,7 +527,7 @@ fun FiloSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: Stri
         Box(
             modifier = Modifier
                 .size(width = 38.dp, height = 22.dp)
-                .background(if (checked) colors.primary else colors.border, CircleShape)
+                .background(if (checked) colors.primary else colors.control, CircleShape)
                 .padding(2.dp),
         ) {
             Box(
@@ -525,6 +557,7 @@ fun FiloTextField(
     shape: RoundedCornerShape = RoundedCornerShape(Filo.Radius),
     background: Color = Filo.colors.surface,
     textSize: Int = 14,
+    label: String? = LocalFieldLabel.current ?: placeholder,
 ) {
     val colors = Filo.colors
     val interaction = remember { MutableInteractionSource() }
@@ -541,17 +574,22 @@ fun FiloTextField(
         cursorBrush = SolidColor(colors.accent),
         textStyle = TextStyle(fontSize = textSize.sp, color = colors.text),
         modifier = modifier
+            .semantics(mergeDescendants = true) {}
             .heightIn(min = height)
             .alpha(if (enabled) 1f else 0.6f)
             .then(if (focused) Modifier.border(3.dp, colors.accentSoft, shape) else Modifier)
             .background(if (focused) colors.surface else background, shape)
-            .border(1.dp, if (focused) colors.accent else colors.border, shape),
+            .border(1.dp, if (focused) colors.accent else colors.control, shape),
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty() && placeholder != null) {
                     Text(placeholder, fontSize = textSize.sp, color = colors.muted, maxLines = 1)
                 }
                 inner()
+                // Merges into the field, so TalkBack names it along with its text.
+                if (label != null && (label != placeholder || value.isNotEmpty())) {
+                    Box(Modifier.size(1.dp).semantics { contentDescription = label })
+                }
             }
         },
     )
@@ -567,7 +605,7 @@ fun FiloField(
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Filo.colors.text)
-        content()
+        CompositionLocalProvider(LocalFieldLabel provides label, content = content)
         if (hint != null) Text(hint, fontSize = 12.sp, lineHeight = 18.sp, color = Filo.colors.muted)
     }
 }
@@ -595,7 +633,7 @@ fun <T> FiloSelect(
                 .heightIn(min = Filo.ControlHeight)
                 .clip(shape)
                 .background(colors.surface)
-                .border(1.dp, colors.border, shape)
+                .border(1.dp, colors.control, shape)
                 .semantics {
                     if (label != null) {
                         contentDescription = label
@@ -661,13 +699,14 @@ fun FiloMenuItem(
     onClick: () -> Unit,
     icon: FiloIconName? = null,
     danger: Boolean = false,
-    selected: Boolean = false,
+    // Set where the menu is a choice between its items.
+    selected: Boolean? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = Filo.colors
     val content = when {
         danger -> colors.danger
-        selected -> colors.accent
+        selected == true -> colors.accent
         else -> colors.text
     }
     Row(
@@ -675,7 +714,10 @@ fun FiloMenuItem(
             .widthIn(min = 200.dp)
             .heightIn(min = Filo.TouchTarget)
             .clip(RoundedCornerShape(Filo.RadiusSm))
-            .clickable(onClick = onClick)
+            .then(
+                if (selected != null) Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
+                else Modifier.clickable(role = Role.Button, onClick = onClick),
+            )
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -685,7 +727,7 @@ fun FiloMenuItem(
             label,
             fontSize = 14.sp,
             color = content,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (selected == true) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
@@ -844,6 +886,7 @@ fun FiloErrorBox(message: String, modifier: Modifier = Modifier, onRetry: (() ->
 /** A transient notice at the bottom of the screen (web `.fl-toast`). */
 @Composable
 fun BoxScope.FiloToast(message: String?, onDismiss: () -> Unit, durationMillis: Long = 4000) {
+    AnnounceEffect(message)
     if (message == null) return
     LaunchedEffect(message) {
         delay(durationMillis)
@@ -862,8 +905,7 @@ fun BoxScope.FiloToast(message: String?, onDismiss: () -> Unit, durationMillis: 
             .widthIn(max = 480.dp)
             .shadow(8.dp, shape)
             .background(colors.text, shape)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     )
 }
 
@@ -899,7 +941,7 @@ fun FiloDialog(
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.text,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 if (showClose) {
                     FiloIconButton(FiloIconName.Close, tr("閉じる"), onDismiss, modifier = Modifier.offset(x = 8.dp))
@@ -944,15 +986,31 @@ fun FiloConfirmDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FiloSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val focus = remember { FocusRequester() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // Unlike a dialog, a sheet leaves Escape to its content, and that only
+        // sees keys once the focus is inside.
+        modifier = Modifier
+            .onKeyEvent {
+                val close = it.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_ESCAPE
+                if (close && it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) onDismiss()
+                close
+            }
+            .focusRequester(focus)
+            .focusTarget(),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Filo.colors.surface,
         contentColor = Filo.colors.text,
         scrimColor = Filo.colors.scrim,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        content = content,
-    )
+    ) {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { focus.requestFocus() }
+        }
+        content()
+    }
 }
 
 @Composable
@@ -962,7 +1020,7 @@ fun SheetTitle(title: String, top: Dp = 0.dp) {
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         color = Filo.colors.muted,
-        modifier = Modifier.padding(top = top, bottom = 4.dp),
+        modifier = Modifier.padding(top = top, bottom = 4.dp).semantics { heading() },
     )
 }
 

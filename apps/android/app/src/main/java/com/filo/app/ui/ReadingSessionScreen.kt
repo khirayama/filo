@@ -1,5 +1,11 @@
 package com.filo.app.ui
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.rememberUpdatedState
+import android.view.KeyEvent
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
@@ -49,14 +55,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -574,6 +572,7 @@ class ReadingPlayerController(
                         isRead = existing?.isRead ?: (sessionPage && item.isRead),
                     )
                     removedReadingListArticleIds -= saved.articleId
+                    Announcer.announce(AppStrings.get("リーディングリストに追加しました。"))
                     readingListItems = if (readingListItems.any { it.articleId == saved.articleId }) {
                         readingListItems.map { if (it.articleId == saved.articleId) savedItem else it }
                     } else readingListItems + savedItem
@@ -598,7 +597,10 @@ class ReadingPlayerController(
         removingReadingListArticleIds += articleId
         scope.launch {
             runCatching { ApiClient.setReadingListMembership(articleId, false) }
-                .onSuccess { removedReadingListArticleIds += articleId }
+                .onSuccess {
+                    removedReadingListArticleIds += articleId
+                    Announcer.announce(AppStrings.get("リーディングリストから削除しました。"))
+                }
                 .onFailure { errorMessage = AppText("リーディングリストから削除できませんでした。") }
             removingReadingListArticleIds -= articleId
         }
@@ -847,55 +849,25 @@ fun ReadingSessionScreen(
     // Back walks the page history first; the first page closes the screen.
     BackHandler(enabled = history.canGoBack) { history.goBack() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .onKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-            if (pageEditing) return@onKeyEvent false
-            val hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
-            if (event.isShiftPressed && event.key == Key.Slash && !hasModifier) {
-                showShortcutHelp = true
-                true
-            } else if (hasModifier) {
-                false
-            } else if (
-                event.nativeKeyEvent.repeatCount > 0
-                && event.key != Key.J
-                && event.key != Key.K
-            ) {
-                false
-            } else {
-                when {
-                    event.key == Key.Spacebar -> {
-                        if (busy) player.pause() else player.play()
-                        true
-                    }
-                    event.key == Key.J -> {
-                        player.selectNext()
-                        true
-                    }
-                    event.key == Key.K -> {
-                        player.selectPrevious()
-                        true
-                    }
-                    event.key == Key.S -> {
-                        player.addCurrentPageToReadingList()
-                        true
-                    }
-                    event.key == Key.V -> {
-                        openExternalUrl(context, player.currentPageUrl)
-                        true
-                    }
-                    event.key == Key.Escape -> {
-                        onBack()
-                        true
-                    }
-                    else -> false
-                }
-            }
-        },
-    ) {
+    fun onShortcut(key: ShortcutKey): Boolean {
+        val shortcut = readingShortcut(key) ?: return false
+        if (shortcut != ReadingShortcut.Close && !ShortcutPreference.enabled) return false
+        when (shortcut) {
+            ReadingShortcut.PlayPause -> if (busy) player.pause() else player.play()
+            ReadingShortcut.Next -> player.selectNext()
+            ReadingShortcut.Previous -> player.selectPrevious()
+            ReadingShortcut.ReadingList -> player.addCurrentPageToReadingList()
+            ReadingShortcut.External -> openExternalUrl(context, player.currentPageUrl)
+            ReadingShortcut.Close -> onBack()
+            ReadingShortcut.Help -> showShortcutHelp = true
+        }
+        return true
+    }
+    ShortcutHandler(::onShortcut)
+    AnnounceEffect(player.errorMessage?.let { tr(it) })
+    AnnounceEffect(player.noticeMessage?.takeIf { busy }?.let { tr(it) })
+
+    Column(Modifier.fillMaxSize()) {
         FiloHeader(
             title = player.currentItem?.article?.title ?: tr("リーディングリスト"),
             lead = HeaderLead.Back,
@@ -928,6 +900,8 @@ fun ReadingSessionScreen(
                     onCaptured = player::receiveCapture,
                     onSelectionChanged = { player.hasSelection = it },
                     onEditingChanged = { pageEditing = it },
+                    // The page would keep every key to itself.
+                    ownsKey = { !pageEditing && ShortcutPreference.enabled && readingShortcut(it) != null },
                     modifier = Modifier.fillMaxSize(),
                 )
                 else -> FiloEmptyState(
@@ -973,16 +947,7 @@ fun ReadingSessionScreen(
         }
     }
     if (showShortcutHelp) {
-        ShortcutHelpDialog(
-            listOf(
-                tr("J / ↓  次の記事").replace(" / ↓", ""),
-                tr("K / ↑  前の記事").replace(" / ↑", ""),
-                tr("Space  読み上げ開始／停止"),
-                tr("S  リーディングリストに追加"),
-                tr("V  元記事を開く"),
-                tr("Esc  戻る"),
-            ),
-        ) { showShortcutHelp = false }
+        ShortcutHelpDialog(onDismiss = { showShortcutHelp = false }, reading = true)
     }
     if (showReadingSettings) {
         FiloSheet(onDismiss = { showReadingSettings = false }) {
@@ -1079,7 +1044,7 @@ private fun ReadingSettingRow(label: String, value: String, onClick: () -> Unit)
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClick = onClick),
+            .clickable(role = Role.DropdownList, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1138,6 +1103,7 @@ private fun ReadingListSheet(
                     key = { it.articleId },
                 ) { item ->
                     val current = item.articleId == player.currentPageArticleId
+                    val state = tr(if (item.isRead) "既読" else "未読")
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -1148,7 +1114,11 @@ private fun ReadingListSheet(
                             Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
-                                .clickable(enabled = safeHttpUrl(item.article.canonicalUrl) != null) { onSelect(item.articleId) }
+                                .clickable(enabled = safeHttpUrl(item.article.canonicalUrl) != null, role = Role.Button) { onSelect(item.articleId) }
+                                .semantics {
+                                    stateDescription = state
+                                    if (current) selected = true
+                                }
                                 .padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1160,7 +1130,7 @@ private fun ReadingListSheet(
                                 filled = current,
                             )
                             Text(
-                                text = item.article.title,
+                                text = textInLanguage(item.article.title, item.article.sourceLanguage),
                                 fontSize = 14.sp,
                                 lineHeight = 20.sp,
                                 fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
@@ -1173,6 +1143,7 @@ private fun ReadingListSheet(
                             FiloIconName.Trash,
                             tr("リーディングリストから削除"),
                             { player.removeFromReadingList(item.articleId) },
+                            context = item.article.title,
                             size = 16.dp,
                             enabled = item.articleId !in player.removingReadingListArticleIds,
                         )
@@ -1197,9 +1168,11 @@ private fun ReadingWebView(
     onCaptured: (ReadingCaptureRequest, String?, String?) -> Unit,
     onSelectionChanged: (Boolean) -> Unit,
     onEditingChanged: (Boolean) -> Unit,
+    ownsKey: (ShortcutKey) -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val currentOwnsKey by rememberUpdatedState(ownsKey)
     key(pageId) {
         val webView = remember {
             val scripts = listOf("Readability.js", "FiloCapture.js").joinToString(";\n") { name ->
@@ -1223,6 +1196,8 @@ private fun ReadingWebView(
                     override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
                         return !isAllowedWebNavigation(request.url?.toString())
                     }
+                    override fun shouldOverrideKeyEvent(view: WebView, event: KeyEvent): Boolean =
+                        currentOwnsKey(event.toShortcutKey())
                     // Same-document navigations (pushState, hash changes) only
                     // update the history. Reading the URL from the WebView,
                     // rather than from a hook in the page, keeps the page from

@@ -23,8 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -78,12 +76,12 @@ fun ApiTokens(created: CreatedApiToken?, onCreatedChange: (CreatedApiToken?) -> 
             color = Filo.colors.muted,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val nameLabel = tr("トークンの名前")
             FiloTextField(
                 value = name,
                 onValueChange = { name = it.take(MAX_NAME_LENGTH) },
-                modifier = Modifier.weight(1f).semantics { contentDescription = nameLabel },
+                modifier = Modifier.weight(1f),
                 placeholder = tr("例: Claude Code"),
+                label = tr("トークンの名前"),
             )
             FiloButton(tr(if (creating) "発行中…" else "トークンを発行"), {
                 creating = true
@@ -127,7 +125,7 @@ fun ApiTokens(created: CreatedApiToken?, onCreatedChange: (CreatedApiToken?) -> 
                         Text(token.name.ifEmpty { tr("名前なし") }, fontSize = 14.sp, color = Filo.colors.text)
                         Text(trf("%sに発行", formatDate(token.createdAt)), fontSize = 12.sp, color = Filo.colors.muted)
                     }
-                    FiloButton(tr("削除"), { deleting = token }, small = true)
+                    FiloButton(tr("削除"), { deleting = token }, small = true, label = "${tr("削除")}: ${token.name.ifEmpty { tr("名前なし") }}")
                 }
             }
         }
@@ -160,6 +158,7 @@ fun ApiTokens(created: CreatedApiToken?, onCreatedChange: (CreatedApiToken?) -> 
 
 @Composable
 private fun CreatedToken(created: CreatedApiToken) {
+    AnnounceEffect(tr("このトークンは今だけ表示されます。コピーして安全な場所に保管してください。"))
     var example by remember { mutableStateOf(created.setupExamples.firstOrNull()) }
     SettingBlock {
         Text(
@@ -189,6 +188,7 @@ private fun CreatedToken(created: CreatedApiToken) {
 private fun CopyableText(label: String, value: String) {
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
+    AnnounceEffect(if (copied) tr("コピーしました") else null)
     if (copied) {
         LaunchedEffect(Unit) {
             delay(2000)
@@ -211,7 +211,7 @@ private fun CopyableText(label: String, value: String) {
                 }
                 context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
                 copied = true
-            }, small = true)
+            }, small = true, label = "${tr(if (copied) "コピーしました" else "コピー")}: $label")
         }
         SelectionContainer {
             Text(
