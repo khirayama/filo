@@ -58,6 +58,11 @@ class TestStatement {
     return this.toResult() as unknown as D1Result<T>;
   }
 
+  // Drizzle, which Better Auth queries through, reads rows as arrays.
+  async raw(): Promise<unknown[][]> {
+    return this.execute().results.map((row) => Object.values(row));
+  }
+
   async run(): Promise<D1Result> {
     return this.toResult();
   }

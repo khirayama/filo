@@ -31,6 +31,13 @@ export function resolveCorsOrigin(
   return undefined;
 }
 
+// The Web app, where links in mails lead. It is the first configured origin.
+export function webOrigin(env: Env): string {
+  const [origin] = configuredOrigins(env.CORS_ALLOWED_ORIGINS);
+  if (!origin) throw new Error("CORS_ALLOWED_ORIGINS needs the Web origin");
+  return origin;
+}
+
 export function resolveBetterAuthTrustedOrigins(env: Env): string[] {
   return [
     ...configuredOrigins(env.CORS_ALLOWED_ORIGINS),

@@ -93,7 +93,11 @@ app.use("/api/auth/*", async (c, next) => {
   ]);
   await next();
 });
+// These go through /api/v1/account, which always asks for the password.
+const ACCOUNT_CHANGE_PATHS = ["change-email", "change-password", "delete-user", "send-verification-email"];
 app.on(["GET", "POST"], "/api/auth/*", async (c) => {
+  const action = c.req.path.slice("/api/auth/".length).split("/")[0]!;
+  if (ACCOUNT_CHANGE_PATHS.includes(action)) throw errors.notFound();
   const auth = createBetterAuth(c.env);
   return auth.handler(c.req.raw);
 });

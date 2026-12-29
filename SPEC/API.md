@@ -626,8 +626,28 @@ AI ツールなどの外部プログラムが [MCP](#mcp) を呼ぶためのト�
 
 ## Account
 
-### DELETE /api/v1/account
+メールアドレス変更、パスワード変更、削除はどれも現在のパスワードを要求する。違う場合は `400 invalid_password` を返す（client は `401` でサインアウトするため `401` にしない）。Better Auth の `/api/auth/change-email`、`/change-password`、`/delete-user`、`/send-verification-email` は、この確認を通らないため `404` にする。
 
+### GET /api/v1/account
+
+- response は `{ "data": { "email": "user@example.com" } }`
+
+### POST /api/v1/account/email
+
+- body は `{ "newEmail": "...", "password": "..." }`
+- 新しいアドレスへ確認メール、今のアドレスへ通知メールを送る。言語は user の `language` 設定に合わせる
+- 確認メールのリンク（1 時間有効）を開くまでアドレスは変わらない。開くと Web の `/email-changed` へ移り、結果を表示する
+- 今と同じアドレスは `400 same_email`。既に使われているアドレスでも、登録の有無が分からないよう成功と同じ応答を返す
+
+### POST /api/v1/account/password
+
+- body は `{ "currentPassword": "...", "newPassword": "..." }`
+- 成功すると、この要求に使った session 以外をすべて失効させる
+- 長さが範囲外の場合は `400 password_too_short` / `400 password_too_long`
+
+### POST /api/v1/account/delete
+
+- body は `{ "password": "..." }`
 - deletes current user's Better Auth identity and user-owned data
 - shared feed and article data are not deleted
 - server は削除要求の開始時に tombstone と account deletion cleanup job を先に記録する
@@ -748,6 +768,9 @@ Returns fetch logs for a feed.
 - `feed_unreachable`: feed または site URL へ到達できない、または timeout
 - `initial_fetch_retry_not_allowed`: 初回取得 retry 条件を満たしていない subscription へ再試行した
 - `opml_import_not_found`: current user から対象 OPML import job が不可視
+- `invalid_password`: 現在のパスワードが違う
+- `password_too_short` / `password_too_long`: 新しいパスワードの長さが範囲外
+- `same_email`: 新しいメールアドレスが今のものと同じ
 - `account_deletion_failed`: Better Auth identity または app data cleanup が失敗し、削除 job が `failed` になった
 
 `rate_limited` は API のレート制限を超過した場合に server が返す。

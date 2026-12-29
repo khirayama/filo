@@ -2,24 +2,14 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { bearer } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/d1";
-import { Resend } from "resend";
 import type { Env } from "./env";
 import { authSchema } from "./auth-schema";
+import { userLanguage } from "./lib/languages";
 import { resolveBetterAuthTrustedOrigins } from "./lib/origin";
+import { emailChangeMail, sendMail } from "./mail";
 
 export function createBetterAuth(env: Env) {
   const db = drizzle(env.DB);
-  const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
-  const send = async (to: string, subject: string, url: string) => {
-    if (!resend || !env.MAIL_FROM) {
-      throw new Error("Authentication email delivery is not configured");
-    }
-    const result = await resend.emails.send({ from: env.MAIL_FROM, to, subject, text: `${url}\n` });
-    if (result.error) {
-      console.error(`auth email delivery failed subject=${subject}`, result.error);
-      throw result.error;
-    }
-  };
   const trustedOrigins = resolveBetterAuthTrustedOrigins(env);
 
   return betterAuth({
@@ -41,7 +31,7 @@ export function createBetterAuth(env: Env) {
     emailAndPassword: {
       enabled: true,
       // Email ownership is not part of the sign-up flow. Resend is used for
-      // password reset messages only.
+      // password reset and email change messages only.
       requireEmailVerification: false,
       // Someone who resets a password may be locking out whoever knew the old one.
       revokeSessionsOnPasswordReset: true,
@@ -50,7 +40,16 @@ export function createBetterAuth(env: Env) {
           .bind(user.id)
           .run();
       },
-      sendResetPassword: async ({ user, url }) => { await send(user.email, "Filo password reset", url); },
+      sendResetPassword: async ({ user, url }) => { await sendMail(env, user.email, "Filo password reset", `${url}\n`); },
     },
+    emailVerification: {
+      expiresIn: 60 * 60,
+      // Only reached through changeEmail; `user.email` is the new address.
+      sendVerificationEmail: async ({ user, url }) => {
+        await sendMail(env, user.email, ...emailChangeMail(await userLanguage(env.DB, user.id), url));
+      },
+    },
+    // Only reachable through /api/v1/account/email, which asks for the password.
+    user: { changeEmail: { enabled: true } },
   });
 }

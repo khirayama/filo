@@ -44,12 +44,12 @@ Vars（`cloudflare.config.ts`）:
 - `APP_ENV`: `development` または `production`。health endpoint の環境確認にも使う
 - `CORS_ALLOWED_ORIGINS`: 環境ごとの Web と Browser Extension の origin をカンマ区切りで指定する。local の 2 Web origin に加え、development では unpacked / 一時読み込みの Extension origin（`chrome-extension://` `moz-extension://` `safari-web-extension://`）を許可する。production は Web の origin のみで、Extension を公開した時点でその公開 origin を追加する
 - `BETTER_AUTH_TRUSTED_ORIGINS`: Web の許可 origin。モバイルの custom scheme は許可しない。Extension を公開した時点で、`CORS_ALLOWED_ORIGINS` と同じ Extension origin を追加する
-- `MAIL_FROM`: パスワードリセットメールの送信元
+- `MAIL_FROM`: 認証メール（パスワードリセット、メールアドレス変更）の送信元
 
 Secrets（`npx cf workers secrets update <NAME> --worker filo-api`）:
 
 - `BETTER_AUTH_SECRET`: Better Auth の署名・暗号化用 secret
-- `RESEND_API_KEY`: パスワードリセットメール配送用の Resend API key
+- `RESEND_API_KEY`: 認証メール配送用の Resend API key
 
 secret は Git にコミットしない。ローカルは `.dev.vars`（`.dev.vars.example` を複製）を使う。
 
@@ -124,7 +124,9 @@ Pages の custom domain と CNAME `filoreader.app` → `filo-web.pages.dev` を�
 `cloudflare.config.ts` の `triggers` を `domains: ["filoreader.app"]` に替えてデプロイし、確認できたら Route と
 Pages プロジェクトを消し、API の許可 origin から `https://filo-web.pages.dev` も外す。
 
-パスワードを再設定すると、その user の既存 session をすべて失効させる。
+パスワードを再設定すると、その user の既存 session をすべて失効させる。設定画面での変更では、変更に使った session だけを残す。
+
+メールアドレス変更の確認リンクは、開いた後 `CORS_ALLOWED_ORIGINS` の先頭の origin の `/email-changed` へ移る。先頭には Web の origin を置く。
 
 パスワードリセットメールの `redirectTo` は iOS / Android とも Web の
 `/reset-password` を指す。`filo://auth/reset` のような custom scheme は
@@ -219,8 +221,9 @@ publisher 尊重ルール:
 
 ## Security
 
-- 認証はメールアドレスとパスワードのみとし、OAuth は対象外とする。サインアップ時のメールアドレス確認は行わず、Resend はパスワードリセットメールの配送にだけ使う
+- 認証はメールアドレスとパスワードのみとし、OAuth は対象外とする。サインアップ時のメールアドレス確認は行わず、Resend はパスワードリセットとメールアドレス変更のメール配送にだけ使う
 - Web は Better Auth の Cookie session、iOS / Android / Browser Extension は bearer token を使う。どちらも有効期限は `90` 日で、前回の更新から `24` 時間以上たった利用時に延長する
+- メールアドレス変更、パスワード変更、アカウント削除は現在のパスワードを確認する
 - 全 user endpoint は Better Auth session または bearer token を必須とする
 - `/mcp` は設定画面で発行した API トークンだけを受け付ける。server は SHA-256 だけを保存し、削除、パスワード再設定、アカウント削除の受付で失効させる。漏えい時は該当トークンを削除すればよく、`/api/v1` へは影響しない
 - production の API は、Python 標準の `urllib` の既定 User-Agent（`Python-urllib/*`）に Cloudflare が `403` を返す。このクライアントから `/mcp` を呼ぶ場合は User-Agent を指定する

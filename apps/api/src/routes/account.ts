@@ -1,8 +1,13 @@
-import { Hono } from "hono";
-import { verifyAuthUserId, type AppContext } from "../lib/auth";
-import { errors } from "../lib/errors";
+import { isAPIError } from "better-auth/api";
+import { Hono, type Context } from "hono";
+import { createBetterAuth } from "../betterAuth";
+import { requireUser, verifyAuthUserId, type AppContext } from "../lib/auth";
+import { ApiError, errors } from "../lib/errors";
+import { userLanguage } from "../lib/languages";
+import { webOrigin } from "../lib/origin";
 import { enforceRateLimit, rateLimitRoute } from "../lib/rateLimit";
 import { nowIso, randomToken, toIso } from "../lib/util";
+import { emailChangeNotice, sendMail } from "../mail";
 
 interface DeletionJobRow {
   id: number;
@@ -13,16 +18,99 @@ interface DeletionJobRow {
   created_at: string;
 }
 
-// DELETE /api/v1/account requires an authenticated user; deletion-status also
-// accepts a deletionToken so progress can be tracked after logout.
+async function readBody(c: Context<AppContext>): Promise<Record<string, unknown>> {
+  const body = await c.req.json<unknown>().catch(() => null);
+  if (!body || typeof body !== "object") throw errors.validation();
+  return body as Record<string, unknown>;
+}
+
+function passwordOf(body: Record<string, unknown>, field = "password"): string {
+  const value = body[field];
+  if (typeof value !== "string" || value.length === 0) {
+    throw new ApiError(400, "invalid_password", "Current password is required");
+  }
+  return value;
+}
+
+// Better Auth's error for a request made on the user's behalf, in this API's shape.
+const PASSED_CODES = ["invalid_password", "password_too_short", "password_too_long"];
+function accountError(error: unknown): unknown {
+  if (!isAPIError(error)) return error;
+  if (error.statusCode === 401) return errors.unauthorized();
+  const code = error.body?.code?.toLowerCase() ?? "";
+  return PASSED_CODES.includes(code)
+    ? new ApiError(400, code, error.body?.message ?? "The account could not be changed")
+    : errors.validation(error.body?.message);
+}
+
+// Passwords are guessable here as they are at sign-in, so the same limiter applies.
+async function limitPasswordAttempts(c: Context<AppContext>, authUserId: string): Promise<void> {
+  await enforceRateLimit(c.env.AUTH_RATE_LIMITER, [
+    "account",
+    c.req.header("CF-Connecting-IP") ?? "unknown-ip",
+    authUserId,
+  ]);
+}
+
+// Every change asks for the current password, so a session alone is not enough.
+// deletion-status also accepts a deletionToken to track progress after sign-out.
 export const accountRoutes = new Hono<AppContext>()
-  .delete("/", async (c) => {
-    const authUserId = await verifyAuthUserId(c.env, c.req.raw.headers);
-    await enforceRateLimit(c.env.API_RATE_LIMITER, [
-      c.req.header("CF-Connecting-IP") ?? "unknown-ip",
-      authUserId,
-      rateLimitRoute(c.req.method, c.req.path),
-    ]);
+  .get("/", requireUser, async (c) => {
+    const row = await c.env.DB.prepare("SELECT email FROM users WHERE id = ?")
+      .bind(c.get("user").id)
+      .first<{ email: string }>();
+    return c.json({ data: { email: row?.email ?? "" } });
+  })
+  // Mails a link to the new address; the account moves when it is opened.
+  .post("/email", requireUser, async (c) => {
+    const { authUserId } = c.get("user");
+    await limitPasswordAttempts(c, authUserId);
+    const body = await readBody(c);
+    const password = passwordOf(body);
+    const newEmail = typeof body.newEmail === "string" ? body.newEmail.trim().toLowerCase() : "";
+
+    const auth = createBetterAuth(c.env);
+    const headers = c.req.raw.headers;
+    const current = (await auth.api.getSession({ headers }))?.user.email;
+    if (!current) throw errors.unauthorized();
+    if (newEmail === current) throw new ApiError(400, "same_email", "This is already the account's address");
+    try {
+      await auth.api.verifyPassword({ body: { password }, headers });
+      await auth.api.changeEmail({ body: { newEmail, callbackURL: `${webOrigin(c.env)}/email-changed` }, headers });
+    } catch (error) {
+      throw accountError(error);
+    }
+    const notice = emailChangeNotice(await userLanguage(c.env.DB, authUserId));
+    c.executionCtx.waitUntil(sendMail(c.env, current, ...notice));
+    return c.body(null, 204);
+  })
+  // Signs out everywhere else. This session keeps its token: replacing it would
+  // sign the app out if the answer got lost.
+  .post("/password", requireUser, async (c) => {
+    await limitPasswordAttempts(c, c.get("user").authUserId);
+    const body = await readBody(c);
+    const currentPassword = passwordOf(body, "currentPassword");
+    const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+    const auth = createBetterAuth(c.env);
+    const headers = c.req.raw.headers;
+    try {
+      await auth.api.changePassword({ body: { currentPassword, newPassword }, headers });
+      await auth.api.revokeOtherSessions({ headers });
+    } catch (error) {
+      throw accountError(error);
+    }
+    return c.body(null, 204);
+  })
+  .post("/delete", async (c) => {
+    const headers = c.req.raw.headers;
+    const authUserId = await verifyAuthUserId(c.env, headers);
+    await limitPasswordAttempts(c, authUserId);
+    const password = passwordOf(await readBody(c));
+    try {
+      await createBetterAuth(c.env).api.verifyPassword({ body: { password }, headers });
+    } catch (error) {
+      throw accountError(error);
+    }
 
     const now = nowIso();
 

@@ -9,6 +9,15 @@ export function isSupportedLanguage(value: unknown): value is SupportedLanguage 
   return typeof value === "string" && (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
 }
 
+// The display language of a Better Auth user, for the mails sent to them.
+export async function userLanguage(db: D1Database, authUserId: string): Promise<SupportedLanguage> {
+  const row = await db
+    .prepare("SELECT s.language FROM user_settings s JOIN users u ON u.id = s.user_id WHERE u.auth_user_id = ?")
+    .bind(authUserId)
+    .first<{ language: string }>();
+  return isSupportedLanguage(row?.language) ? row.language : "ja";
+}
+
 function normalizeLanguageCode(value: string | null | undefined): string | null {
   if (!value) return null;
   const lower = value.trim().toLowerCase().replace(/_/g, "-");
