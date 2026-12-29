@@ -9,13 +9,23 @@ import { execSync } from "node:child_process";
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const remote = args.includes("--remote");
-const dbFlag = remote ? "--remote" : "--local";
+// The IDs in cloudflare.config.ts. `cf` acts on the remote database unless `--local` is passed.
+const database = remote
+  ? "aaaafd9b-e476-4162-9ffe-e9e4f0aa6ab7"
+  : "00000000-0000-4000-8000-000000000000 --local";
 
-function d1(sql: string): string {
-  return execSync(
-    `npx wrangler d1 execute filo-db ${dbFlag} --command ${JSON.stringify(sql)} --json`,
-    { cwd: import.meta.dirname + "/..", encoding: "utf-8", maxBuffer: 10 * 1024 * 1024 },
-  );
+/** Runs one statement and returns its rows as objects. */
+function d1<Row>(sql: string): Row[] {
+  const output = execSync(`npx cf d1 raw ${database} --sql ${JSON.stringify(sql)}`, {
+    cwd: import.meta.dirname + "/..",
+    encoding: "utf-8",
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  const [result] = JSON.parse(output) as [
+    { results?: { columns: string[]; rows: unknown[][] } } | undefined,
+  ];
+  const { columns, rows } = result?.results ?? { columns: [], rows: [] };
+  return rows.map((row) => Object.fromEntries(columns.map((name, i) => [name, row[i]])) as Row);
 }
 
 interface FeedRow {
@@ -75,9 +85,7 @@ async function discoverFavicon(siteUrl: string | null, feedUrl: string): Promise
 
 async function main() {
   console.log(`Fetching feed list (${remote ? "remote" : "local"})...`);
-  const raw = d1("SELECT id, feed_url, site_url, favicon_url FROM feeds ORDER BY id");
-  const parsed = JSON.parse(raw);
-  const feeds: FeedRow[] = parsed[0]?.results ?? [];
+  const feeds = d1<FeedRow>("SELECT id, feed_url, site_url, favicon_url FROM feeds ORDER BY id");
   console.log(`Found ${feeds.length} feeds`);
 
   let updated = 0;

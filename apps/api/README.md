@@ -19,9 +19,9 @@ Expected local web origins:
 ## Deploy
 
 ```bash
-wrangler d1 create filo-db       # copy the returned database_id into env.production.d1_databases
-# or: wrangler d1 list           # if the DB already exists
-npx wrangler queues create filo-jobs       # initial feed fetches, refreshes, imports
+npx cf d1 create --name filo-db   # copy the returned ID into cloudflare.config.ts (production) and db:migrate:remote
+# or: npx cf d1 list               # if the DB already exists
+npx cf queues create --queue-name filo-jobs   # initial feed fetches, refreshes, imports
 npm run db:migrate:remote
 npm run deploy:production
 ```
@@ -32,8 +32,9 @@ npm run deploy:production
 
 本番SecretはGitへ書かない。ローカルの `.dev.vars` もGit管理対象外である。
 Better Auth の `BETTER_AUTH_SECRET`、メール配送の `RESEND_API_KEY` などの
-本番固有の値はダッシュボードで管理する。
-`npm run deploy:production` は既存の本番設定を保持する。
+本番固有の値はダッシュボードで Secret として管理する。
+`npm run deploy:production`（`cf deploy`）は Secret を保持するが、ダッシュボードだけにある
+平文の変数は消す。平文の変数は `cloudflare.config.ts` に書く。
 
 ## Verify
 
@@ -46,7 +47,7 @@ curl -i -X OPTIONS 'http://localhost:8787/api/v1/status' \
   -H 'Access-Control-Request-Headers: authorization,content-type'
 ```
 
-Restart `wrangler dev` after changing CORS behavior so the local worker reloads with the new policy.
+Restart `npm run dev` after changing CORS behavior so the local worker reloads with the new policy.
 
 ## Translation
 

@@ -20,7 +20,7 @@ filo は Cloudflare Workers、Cloudflare D1、Cloudflare Queues、Workers Cron�
 
 ## Environments
 
-- `local` / `development`: ローカル開発。D1 local database（`wrangler dev --env development`）とローカル Better Auth を使う
+- `local` / `development`: ローカル開発。D1 local database（`cf dev`）とローカル Better Auth を使う
 - `production`: 実ユーザー環境。Cloudflare Pages / Worker と production Better Auth を使う
 
 開発用と本番用の Better Auth secret、Resend設定、データベースを環境ごとに分ける。本番ビルドへ localhost のURLを渡すと、Web / Extension のVite設定がエラーで停止する。
@@ -31,14 +31,14 @@ filo は Cloudflare Workers、Cloudflare D1、Cloudflare Queues、Workers Cron�
 
 `apps/api/src/env.ts` の `Env` が唯一の正となる。
 
-Bindings（`wrangler.jsonc`）:
+Bindings（`cloudflare.config.ts`）:
 
 - `DB`: D1 database `filo-db`
 - `JOBS`: Queue `filo-jobs`（feed fetch、本文抽出、OPML import、account deletion）
 - `API_RATE_LIMITER`: API route ごとに IP と authenticated user を組み合わせて 120 requests / 60 seconds。`/mcp` は IP ごと
 - `AUTH_RATE_LIMITER`: Better Auth route ごとに IP を使って 30 requests / 60 seconds
 
-Vars（`wrangler.jsonc`）:
+Vars（`cloudflare.config.ts`）:
 
 - `ADMIN_BETTER_AUTH_USER_IDS`: `/api/v1/admin/*` を呼べる Better Auth user id のカンマ区切り。admin 判定はこれ一本で行う
 - `APP_ENV`: `development` または `production`。health endpoint の環境確認にも使う
@@ -46,7 +46,7 @@ Vars（`wrangler.jsonc`）:
 - `BETTER_AUTH_TRUSTED_ORIGINS`: Web の許可 origin。モバイルの custom scheme は許可しない。Extension を公開した時点で、`CORS_ALLOWED_ORIGINS` と同じ Extension origin を追加する
 - `MAIL_FROM`: パスワードリセットメールの送信元
 
-Secrets（`wrangler secret put`）:
+Secrets（`npx cf workers secrets update <NAME> --worker filo-api`）:
 
 - `BETTER_AUTH_SECRET`: Better Auth の署名・暗号化用 secret
 - `RESEND_API_KEY`: パスワードリセットメール配送用の Resend API key
@@ -100,15 +100,16 @@ feed fetch:
 
 ```bash
 cd apps/api
-wrangler d1 create filo-db          # 返ってきた database_id を env.production.d1_databases に書く
-npx wrangler queues create filo-jobs
+npx cf d1 create --name filo-db      # 返ってきた ID を cloudflare.config.ts の production と package.json の db:migrate:remote に書く
+npx cf queues create --queue-name filo-jobs
 npm run db:migrate:remote           # placeholder のままなら script が止める
 npm run deploy:production
 ```
 
 `BETTER_AUTH_SECRET`、`RESEND_API_KEY` などCloudflare
-ダッシュボードで管理するproduction固有の変数は、`npm run deploy:production`
-が `--keep-vars` を使って保持するため、production設定に登録した値を別途Gitへ保存しない。
+ダッシュボードで管理するproduction固有の値は Secret として登録する。`npm run deploy:production`
+（`cf deploy`）は Secret を保持し、上の2つが Secret として無ければ失敗する。ダッシュボードだけにある
+平文の変数はデプロイで消えるので、`cloudflare.config.ts` に書く。
 
 Web本番は `apps/web/.env.production.example` を参照し、Pagesのproduction build
 environmentへ `VITE_API_BASE_URL=https://api.filoreader.app` を登録する。development用ファイルの値を
@@ -232,7 +233,7 @@ publisher 尊重ルール:
 
 shared data の自動 retention 削除は `article_contents` を除いて導入していない。D1 は 1 database あたりの容量に上限があり（Workers Free `500MB` / Workers Paid `10GB`）、超えると書き込みが失敗する。database size が上限の `60%`（Free `300MB` / Paid `6GB`）、または月次インフラコストが予算比 `120%` を 2 週連続で超えた場合は、記事の retention（collection に入っていない古い記事の削除と導出カウンターの減算）を次リリース優先事項として扱う。
 
-database size は Cloudflare ダッシュボードの D1 Metrics、または `wrangler d1 info filo-db --env production` で確認する。
+database size は Cloudflare ダッシュボードの D1 Metrics、または `npx cf d1 get aaaafd9b-e476-4162-9ffe-e9e4f0aa6ab7` で確認する。
 
 Workers Free では row read / row write の日次上限（`500万` / `10万`）がアカウント内の全 D1 database の合計に掛かり、超えると UTC 0 時まで全クエリが失敗する。production の `filo-db` は同じアカウントの他 database（`remo-db`）と枠を共有しているため、他 database の書き込み量で filo の書き込みも止まる。
 
@@ -262,7 +263,7 @@ Workers Free では row read / row write の日次上限（`500万` / `10万`）
 
 ```bash
 cd apps/api
-npx wrangler d1 execute filo-db --remote --env production --file migrations/0019_derived_counter_triggers.sql
+npx cf d1 query aaaafd9b-e476-4162-9ffe-e9e4f0aa6ab7 --sql="$(cat migrations/0019_derived_counter_triggers.sql)"
 ```
 
 ### 本文抽出 failures

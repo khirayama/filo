@@ -18,7 +18,7 @@ check:
   {{node}} npm run check
 
 build:
-  {{node}} npm exec -- wrangler deploy --dry-run --env development
+  {{node}} npm run build
 
 migrate:
   {{node}} npm run db:migrate:local
@@ -30,7 +30,7 @@ audit:
   {{node}} npm audit
 
 reextract:
-  {{node}} npx wrangler d1 execute filo-db --local --command "DELETE FROM article_contents"
+  {{node}} npx cf d1 raw 00000000-0000-4000-8000-000000000000 --local --sql "DELETE FROM article_contents"
 
 refresh-feeds:
-  {{node}} npx wrangler d1 execute filo-db --local --command "UPDATE feed_fetch_states SET next_fetch_after = datetime('now')"
+  {{node}} npx cf d1 raw 00000000-0000-4000-8000-000000000000 --local --sql "UPDATE feed_fetch_states SET next_fetch_after = datetime('now')"

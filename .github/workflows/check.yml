@@ -42,7 +42,7 @@ jobs:
       - run: npm run check
       - name: Bundle API without deploying
         if: matrix.app == 'api'
-        run: npm exec -- wrangler deploy --dry-run --env development
+        run: npm run build
       - name: Build development clients
         if: matrix.app != 'api'
         run: npm run build:development
