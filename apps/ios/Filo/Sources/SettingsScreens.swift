@@ -9,7 +9,8 @@ struct SettingsScreen: View {
     @State private var createdToken: CreatedApiToken?
     @State private var showImporter = false
     @State private var exportedFileURL: URL?
-    @State private var showDeleteConfirm = false
+    @State private var accountEmail = ""
+    @State private var accountSheet: AccountSheet?
     @State private var deletionToken: String?
     @State private var navigateToDeletion = false
     @State private var pollTask: Task<Void, Never>?
@@ -34,24 +35,23 @@ struct SettingsScreen: View {
                     if isLoading || settings == nil {
                         if errorMessage == nil { FiloSpinner() }
                     } else if let settings {
+                        accountSection
                         displaySection(settings)
                         translationSection(settings)
                         opmlSection
                         ApiTokensSection(created: $createdToken)
-                        section("セッション") {
+                        section("アカウント操作") {
                             FiloCardRow {
                                 FiloButton("サインアウト") { BetterAuth.shared.signOut() }
                                 Spacer(minLength: 0)
                             }
-                        }
-                        section("危険な操作", danger: true) {
                             FiloCardRow(stacked: !isDesktop) {
                                 Text(localized: "アカウントを削除すると購読・タグ・記事の状態がすべて削除され、再ログインしても復元されません。")
                                     .filoFont(13)
                                     .lineSpacing(4)
                                     .foregroundStyle(FiloPalette.muted)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                FiloButton("アカウント削除", kind: .danger) { showDeleteConfirm = true }
+                                FiloButton("アカウント削除", kind: .danger) { accountSheet = .delete }
                             }
                         }
                     }
@@ -64,6 +64,8 @@ struct SettingsScreen: View {
             }
         }
         .task { await load() }
+        // Only shown, so a failure leaves the row empty instead of the screen.
+        .task { if let account = try? await APIClient.shared.getAccount() { accountEmail = account.email } }
         .onDisappear { pollTask?.cancel() }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.xml, UTType(filenameExtension: "opml") ?? .xml]) { result in
             if case .success(let url) = result {
@@ -72,9 +74,16 @@ struct SettingsScreen: View {
         }
         .announces(importMessage)
         .sheet(isPresented: $showShortcutHelp) { ShortcutHelpView() }
-        .confirmationDialog("アカウントを削除しますか？この操作は取り消せません。", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("削除する", role: .destructive) {
-                Task { await deleteAccount() }
+        .sheet(item: $accountSheet) { sheet in
+            switch sheet {
+            case .email: EmailChangeSheet()
+            case .password: PasswordChangeSheet()
+            case .delete:
+                AccountDeletionSheet { accepted in
+                    accountSheet = nil
+                    deletionToken = accepted.deletionToken
+                    navigateToDeletion = true
+                }
             }
         }
         .navigationDestination(isPresented: $navigateToDeletion) {
@@ -82,16 +91,33 @@ struct SettingsScreen: View {
         }
     }
 
-    private func section<Content: View>(_ title: String, danger: Bool = false, @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            FiloSectionTitle(title: title, danger: danger)
-            FiloCard(danger: danger) { content() }
+            FiloSectionTitle(title: title)
+            FiloCard { content() }
+        }
+    }
+
+    private var accountSection: some View {
+        section("アカウント") {
+            FiloCardRow("メールアドレス", stacked: !isDesktop) {
+                Text(verbatim: accountEmail)
+                    .filoFont(14)
+                    .foregroundStyle(FiloPalette.muted)
+            }
+            FiloCardRow {
+                VStack(alignment: .leading, spacing: 8) {
+                    FiloButton("メールアドレスを変更") { accountSheet = .email }
+                    FiloButton("パスワードを変更") { accountSheet = .password }
+                }
+                Spacer(minLength: 0)
+            }
         }
     }
 
     @ViewBuilder
     private func displaySection(_ settings: UserSettings) -> some View {
-        section("表示設定") {
+        section("表示") {
             FiloCardRow("テーマ", stacked: !isDesktop) {
                 FiloSelect(selection: binding(\.theme, patch: { ($0, nil, nil, nil) }), options: [
                     ("system", L10n.string("システムに合わせる")),
@@ -347,17 +373,6 @@ struct SettingsScreen: View {
             let url = FileManager.default.temporaryDirectory.appending(path: "filo-subscriptions.opml")
             try data.write(to: url)
             exportedFileURL = url
-        } catch {
-            errorMessage = ErrorMessages.message(for: error)
-        }
-    }
-
-    private func deleteAccount() async {
-        errorMessage = nil
-        do {
-            let accepted = try await APIClient.shared.deleteAccount()
-            deletionToken = accepted.deletionToken
-            navigateToDeletion = true
         } catch {
             errorMessage = ErrorMessages.message(for: error)
         }

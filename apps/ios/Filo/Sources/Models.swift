@@ -194,6 +194,10 @@ struct CreatedApiToken: Codable, Hashable {
     var setupExamples: [SetupExample]
 }
 
+struct Account: Decodable {
+    let email: String
+}
+
 struct DeletionAccepted: Codable, Hashable {
     var status: String
     var deletionToken: String

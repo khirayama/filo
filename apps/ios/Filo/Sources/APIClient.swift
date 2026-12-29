@@ -417,8 +417,20 @@ final class APIClient: Sendable {
 
     // MARK: Account
 
-    func deleteAccount() async throws -> DeletionAccepted {
-        try await send("DELETE", "/api/v1/account")
+    func getAccount() async throws -> Account {
+        try await get("/api/v1/account")
+    }
+
+    func changeEmail(newEmail: String, password: String) async throws {
+        try await sendIgnoringResponse("POST", "/api/v1/account/email", json: ["newEmail": newEmail, "password": password])
+    }
+
+    func changePassword(current: String, new: String) async throws {
+        try await sendIgnoringResponse("POST", "/api/v1/account/password", json: ["currentPassword": current, "newPassword": new])
+    }
+
+    func deleteAccount(password: String) async throws -> DeletionAccepted {
+        try await send("POST", "/api/v1/account/delete", json: ["password": password])
     }
 
     func deletionStatus(token: String?) async throws -> DeletionStatus {

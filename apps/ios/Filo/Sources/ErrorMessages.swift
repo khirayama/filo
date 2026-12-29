@@ -22,6 +22,10 @@ enum ErrorMessages {
         "initial_fetch_retry_not_allowed": "この購読は再試行できる状態ではありません。",
         "opml_import_not_found": "インポートジョブが見つかりません。",
         "language_detection_failed": "原文の言語を判定できませんでした。",
+        "invalid_password": "現在のパスワードが正しくありません。",
+        "password_too_short": "パスワードは8文字以上で入力してください。",
+        "password_too_long": "パスワードが長すぎます。",
+        "same_email": "現在のメールアドレスと同じです。",
         "account_deletion_failed": "アカウント削除処理に失敗しました。再試行してください。",
     ]
 

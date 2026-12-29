@@ -670,6 +670,7 @@ struct FiloTextField: View {
     @Binding var text: String
     var keyboard: UIKeyboardType = .default
     var isURL = false
+    var isSecure = false
     // Typing starts here when the form opens.
     var focusesOnAppear = false
     var onSubmit: () -> Void = {}
@@ -677,7 +678,7 @@ struct FiloTextField: View {
     @Environment(\.filoFieldLabel) private var fieldLabel
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(localized: placeholder).foregroundStyle(FiloPalette.muted))
+        field
             .accessibilityLabel(L10n.string(fieldLabel ?? placeholder))
             .filoFont(14)
             .foregroundStyle(FiloPalette.text)
@@ -701,6 +702,16 @@ struct FiloTextField: View {
                     .padding(-1.5)
             )
             .animation(.easeOut(duration: 0.12), value: isFocused)
+    }
+
+    @ViewBuilder
+    private var field: some View {
+        let prompt = Text(localized: placeholder).foregroundStyle(FiloPalette.muted)
+        if isSecure {
+            SecureField("", text: $text, prompt: prompt)
+        } else {
+            TextField("", text: $text, prompt: prompt)
+        }
     }
 }
 
