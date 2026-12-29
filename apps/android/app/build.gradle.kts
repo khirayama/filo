@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.oss.licenses)
     alias(libs.plugins.google.services)
     alias(libs.plugins.play.publisher)
 }
@@ -99,6 +100,9 @@ android {
             useSupportLibrary = true
         }
     }
+
+    // The licenses of the bundled assets, for every platform.
+    sourceSets["main"].assets.srcDir("../../../shared/licenses")
 
     signingConfigs {
         create("release") {

@@ -63,6 +63,7 @@ fun SettingsScreen(
     var createdToken by remember { mutableStateOf<CreatedApiToken?>(null) }
     var accountEmail by remember { mutableStateOf("") }
     var accountDialog by remember { mutableStateOf<AccountDialogKind?>(null) }
+    var licenses by remember { mutableStateOf<LicenseKind?>(null) }
     var showShortcuts by remember { mutableStateOf(false) }
     var exportedBytes by remember { mutableStateOf<ByteArray?>(null) }
 
@@ -358,6 +359,15 @@ fun SettingsScreen(
                 ApiTokens(createdToken, { createdToken = it })
             }
 
+            SettingSection(tr("法的情報")) {
+                SettingBlock {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FiloButton(tr("オープンソースライセンス"), { licenses = LicenseKind.OpenSource })
+                        FiloButton(tr("同梱アセット"), { licenses = LicenseKind.BundledAssets })
+                    }
+                }
+            }
+
             SettingSection(tr("アカウント操作")) {
                 SettingBlock { FiloButton(tr("サインアウト"), onSignOut) }
                 SettingDivider()
@@ -398,6 +408,7 @@ fun SettingsScreen(
     }
 
     if (showShortcuts) ShortcutHelpDialog(onDismiss = { showShortcuts = false })
+    licenses?.let { kind -> LicensesDialog(kind) { licenses = null } }
     val dismissDialog = { accountDialog = null }
     when (accountDialog) {
         AccountDialogKind.Email -> EmailChangeDialog(dismissDialog)
