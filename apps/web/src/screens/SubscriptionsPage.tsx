@@ -15,8 +15,10 @@ import {
   Spinner,
   formatTime,
   palette,
+  useKeepFocus,
 } from "../components/ui";
 import { groupSubscriptionsByTag } from "../lib/grouping";
+import { announce } from "../lib/announce";
 import { errorMessage } from "../lib/messages";
 import { moveItem } from "../lib/reorder";
 
@@ -44,8 +46,11 @@ export function SubscriptionsPage() {
   }, [appData.tags]);
 
   const load = appData.refresh;
+  const keepFocus = useKeepFocus();
+  const announceMove = (name: string, position: number, total: number) =>
+    announce(t("{name}を{total}件中{position}番目に移動しました。", { name, position, total }));
 
-  const moveSubscription = async (id: number, direction: -1 | 1, groupItems: Subscription[]) => {
+  const moveSubscription = async (id: number, direction: -1 | 1, groupItems: Subscription[], groupKey: number | "untagged") => {
     const groupIndex = groupItems.findIndex((subscription) => subscription.id === id);
     const neighbor = groupItems[groupIndex + direction];
     if (groupIndex < 0 || !neighbor) return;
@@ -54,6 +59,9 @@ export function SubscriptionsPage() {
     if (index < 0 || neighborIndex < 0) return;
     const next = [...subscriptions];
     [next[index], next[neighborIndex]] = [next[neighborIndex]!, next[index]!];
+    keepFocus(`move-subscription-${direction === -1 ? "up" : "down"}-${groupKey}-${id}`);
+    const moved = groupItems[groupIndex]!;
+    announceMove(moved.customTitle ?? moved.feed.title, groupIndex + direction + 1, groupItems.length);
     setSubscriptions(next);
     setBusy(true);
     try {
@@ -79,12 +87,15 @@ export function SubscriptionsPage() {
   };
 
   const moveTag = async (tagId: number, direction: -1 | 1) => {
-    const next = moveItem(tags, tagId, direction, (t) => t.id);
+    const next = moveItem(tags, tagId, direction, ({ id }) => id);
     if (!next) return;
+    keepFocus(`move-group-${direction === -1 ? "up" : "down"}-${tagId}`);
+    const position = next.findIndex(({ id }) => id === tagId);
+    announceMove(next[position]!.name, position + 1, next.length);
     setTags(next);
     setBusy(true);
     try {
-      await api.reorderTags(next.map((t) => t.id));
+      await api.reorderTags(next.map(({ id }) => id));
       void load();
     } catch (e) {
       setError(errorMessage(e, language));
@@ -175,25 +186,16 @@ export function SubscriptionsPage() {
                       onClick={() => toggleCollapse(group.key)}
                     />
                     <div style={{ alignItems: "baseline", display: "flex", flex: 1, gap: "8px", minWidth: 0 }}>
-                      {group.tag ? (
-                        <Link
-                          to={`/articles?tagId=${group.tag.id}`}
-                          id={`subscription-group-${String(group.key)}`}
-                          className="fl-link"
-                          style={{ fontSize: "15px", fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                        >
-                          {label}
-                        </Link>
-                      ) : (
-                        <span id={`subscription-group-${String(group.key)}`} style={{ fontSize: "15px", fontWeight: 700 }}>{label}</span>
-                      )}
+                      <h2 id={`subscription-group-${String(group.key)}`} style={{ fontSize: "15px", fontWeight: 700, margin: 0, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {group.tag ? <Link to={`/articles?tagId=${group.tag.id}`} className="fl-link fl-link--inset">{label}</Link> : label}
+                      </h2>
                       <span style={{ color: palette.muted, flexShrink: 0, fontSize: "12px" }}>{t("{count}件の購読", { count: group.items.length })}</span>
                     </div>
                     {group.tag ? (
                       <div className="fl-reveal" style={{ display: "flex", gap: "2px" }}>
-                        <IconButton icon="chevronUp" label={t("タグを上へ")} size={16} disabled={busy || tags[0]?.id === group.tag.id} onClick={() => void moveTag(group.tag!.id, -1)} />
-                        <IconButton icon="chevronDown" label={t("タグを下へ")} size={16} disabled={busy || tags[tags.length - 1]?.id === group.tag.id} onClick={() => void moveTag(group.tag!.id, 1)} />
-                        <IconButton icon="pencil" label={t("名前変更")} size={16} onClick={() => void renameTag(group.tag!)} />
+                        <IconButton id={`move-group-up-${group.tag.id}`} icon="chevronUp" label={t("タグを上へ")} context={label} size={16} disabled={busy || tags[0]?.id === group.tag.id} onClick={() => void moveTag(group.tag!.id, -1)} />
+                        <IconButton id={`move-group-down-${group.tag.id}`} icon="chevronDown" label={t("タグを下へ")} context={label} size={16} disabled={busy || tags[tags.length - 1]?.id === group.tag.id} onClick={() => void moveTag(group.tag!.id, 1)} />
+                        <IconButton icon="pencil" label={t("名前変更")} context={label} size={16} onClick={() => void renameTag(group.tag!)} />
                       </div>
                     ) : null}
                   </div>
@@ -203,12 +205,13 @@ export function SubscriptionsPage() {
                         <SubscriptionRow
                           key={subscription.id}
                           subscription={subscription}
+                          groupKey={group.key}
                           allTags={tags}
                           busy={busy}
                           isFirst={index === 0}
                           isLast={index === group.items.length - 1}
-                          onMoveUp={() => void moveSubscription(subscription.id, -1, group.items)}
-                          onMoveDown={() => void moveSubscription(subscription.id, 1, group.items)}
+                          onMoveUp={() => void moveSubscription(subscription.id, -1, group.items, group.key)}
+                          onMoveDown={() => void moveSubscription(subscription.id, 1, group.items, group.key)}
                           onTagsChange={(tagIds) => void updateSubscriptionTags(subscription.id, tagIds)}
                         />
                       ))}
@@ -226,6 +229,7 @@ export function SubscriptionsPage() {
 
 function SubscriptionRow({
   subscription,
+  groupKey,
   allTags,
   busy,
   isFirst,
@@ -235,6 +239,8 @@ function SubscriptionRow({
   onTagsChange,
 }: {
   subscription: Subscription;
+  // A feed with several tags has a row under each.
+  groupKey: number | "untagged";
   allTags: Tag[];
   busy: boolean;
   isFirst: boolean;
@@ -258,7 +264,7 @@ function SubscriptionRow({
       <div style={{ flex: 1, minWidth: 0 }}>
         <Link
           to={`/subscriptions/${subscription.id}`}
-          className="fl-link"
+          className="fl-link fl-link--inset"
           style={{ display: "block", fontSize: "14px", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
         >
           {title}
@@ -270,13 +276,14 @@ function SubscriptionRow({
       </div>
       <div className="fl-reveal" style={{ display: "flex", gap: "2px" }}>
         <TagPicker
-          id={`subscription-tag-menu-${subscription.id}`}
+          id={`subscription-tag-menu-${groupKey}-${subscription.id}`}
+          context={title}
           tags={allTags}
           selectedIds={subscription.tagIds}
           onToggle={toggleTag}
         />
-        <IconButton icon="chevronUp" label={t("上へ")} size={16} disabled={busy || isFirst} onClick={onMoveUp} />
-        <IconButton icon="chevronDown" label={t("下へ")} size={16} disabled={busy || isLast} onClick={onMoveDown} />
+        <IconButton id={`move-subscription-up-${groupKey}-${subscription.id}`} icon="chevronUp" label={t("上へ")} context={title} size={16} disabled={busy || isFirst} onClick={onMoveUp} />
+        <IconButton id={`move-subscription-down-${groupKey}-${subscription.id}`} icon="chevronDown" label={t("下へ")} context={title} size={16} disabled={busy || isLast} onClick={onMoveDown} />
       </div>
     </li>
   );

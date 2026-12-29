@@ -5,7 +5,7 @@ import type { Subscription } from "../api/types";
 import { AppShell } from "../components/AppShell";
 import { useAppData } from "../components/AppDataContext";
 import { useSubscriptionFetchPolling } from "../components/useSubscriptionFetchPolling";
-import { Badge, Button, ErrorBox, FilterChip, palette } from "../components/ui";
+import { Badge, Button, ErrorBox, FilterChip, palette, useAnnouncement } from "../components/ui";
 import { errorMessage, initialFetchErrorMessage } from "../lib/messages";
 import { trackEvent } from "../lib/analytics";
 import { useBackOr } from "../lib/navigation";
@@ -59,6 +59,15 @@ export function AddFeedPage() {
     setCreated(settled);
     void refreshAppData();
   });
+
+  const createdMessage = !created
+    ? null
+    : created.initialFetchStatus === "ready"
+      ? t("記事の取得が完了しています。")
+      : created.initialFetchStatus === "fetching"
+        ? t("購読の追加は完了しました。記事を取得しています。")
+        : t("購読は作成されましたが、{message}", { message: initialFetchErrorMessage(created.initialFetchErrorCode, language) });
+  useAnnouncement(created ? `${created.customTitle ?? created.feed.title}: ${createdMessage}` : null);
 
   const retry = async () => {
     if (!created || retrying) return;
@@ -148,11 +157,7 @@ export function AddFeedPage() {
                 )}
               </div>
               <p style={{ color: palette.muted, fontSize: "13px", lineHeight: 1.6, margin: 0 }}>
-                {created.initialFetchStatus === "ready"
-                  ? t("記事の取得が完了しています。")
-                  : created.initialFetchStatus === "fetching"
-                    ? t("購読の追加は完了しました。記事を取得しています。")
-                    : t("購読は作成されましたが、{message}", { message: initialFetchErrorMessage(created.initialFetchErrorCode, language) })}
+                {createdMessage}
               </p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                 {created.initialFetchStatus === "failed" ? (

@@ -1,6 +1,14 @@
 import { FormEvent, useState } from "react";
 import { authClient } from "../auth-client";
 import { useAppData } from "../components/AppDataContext";
+import { usePageTitle } from "../lib/pageTitle";
+
+// The result takes the place of the form, and the focus goes with it.
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
+function ResultHeading({ children }: { children: string }) {
+  return <h1 ref={focusOnMount} tabIndex={-1}>{children}</h1>;
+}
 
 export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [email, setEmail] = useState("");
@@ -8,8 +16,10 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { t } = useAppData();
+  usePageTitle(mode === "sign-in" ? t("サインイン") : t("アカウント作成"));
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -49,7 +59,7 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
         </label>
       </div>
       {error && <p className="auth-alert" role="alert">{error}</p>}
-      <button className="auth-primary-button" type="submit" disabled={busy}>
+      <button className="auth-primary-button" type="submit" aria-disabled={busy || undefined}>
         <span>{busy ? t("処理中…") : mode === "sign-in" ? t("サインイン") : t("アカウント作成")}</span>
         <span aria-hidden="true">↗</span>
       </button>
@@ -67,9 +77,11 @@ export function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { t } = useAppData();
+  usePageTitle(t("パスワードをリセット"));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -93,7 +105,7 @@ export function ForgotPasswordPage() {
     return (
       <section className="auth-form auth-form-status">
         <div className="auth-heading">
-          <h1>{t("メールを確認してください")}</h1>
+          <ResultHeading>{t("メールを確認してください")}</ResultHeading>
         </div>
         <p className="auth-status" role="status">{t("パスワードリセット用のメールを送信しました。メール内のリンクを開いて新しいパスワードを設定してください。")}</p>
         <a className="auth-secondary-link" href="/sign-in">{t("サインインへ戻る")}</a>
@@ -112,7 +124,7 @@ export function ForgotPasswordPage() {
         <input id="reset-email" required autoComplete="email" type="email" value={email} onChange={e => setEmail(e.target.value)} />
       </label>
       {error && <p className="auth-alert" role="alert">{error}</p>}
-      <button className="auth-primary-button" type="submit" disabled={busy}>
+      <button className="auth-primary-button" type="submit" aria-disabled={busy || undefined}>
         <span>{busy ? t("送信中…") : t("リセットメールを送信")}</span>
         <span aria-hidden="true">↗</span>
       </button>
@@ -129,10 +141,12 @@ export function ResetPasswordPage() {
   const [completed, setCompleted] = useState(false);
   const { t } = useAppData();
   const [error, setError] = useState<string | null>(token ? null : t("このリセットリンクは無効です。もう一度リセットをリクエストしてください。"));
+  usePageTitle(t("パスワードを変更"));
+  const mismatch = error !== null && confirmation !== "" && password !== confirmation;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!token) return;
+    if (!token || busy) return;
     if (password !== confirmation) {
       setError(t("パスワードが一致しません。"));
       return;
@@ -158,7 +172,7 @@ export function ResetPasswordPage() {
       <section className="auth-form auth-form-status">
         <div className="auth-heading">
           <p className="auth-kicker">{t("パスワードを変更")}</p>
-          <h1>{t("変更が完了しました")}</h1>
+          <ResultHeading>{t("変更が完了しました")}</ResultHeading>
         </div>
         <p className="auth-status" role="status">{t("パスワードを変更しました。新しいパスワードでサインインしてください。")}</p>
         <a className="auth-secondary-link" href="/sign-in">{t("サインインへ進む")}</a>
@@ -180,11 +194,11 @@ export function ResetPasswordPage() {
         </label>
         <label className="auth-field" htmlFor="confirm-password">
           <span>{t("新しいパスワード（確認）")}</span>
-          <input id="confirm-password" required minLength={8} autoComplete="new-password" type="password" value={confirmation} onChange={e => setConfirmation(e.target.value)} />
+          <input id="confirm-password" aria-invalid={mismatch || undefined} aria-describedby={mismatch ? "reset-error" : undefined} required minLength={8} autoComplete="new-password" type="password" value={confirmation} onChange={e => setConfirmation(e.target.value)} />
         </label>
       </div>
-      {error && <p className="auth-alert" role="alert">{error}</p>}
-      <button className="auth-primary-button" type="submit" disabled={busy || !token}>
+      {error && <p id="reset-error" className="auth-alert" role="alert">{error}</p>}
+      <button className="auth-primary-button" type="submit" aria-disabled={busy || !token || undefined}>
         <span>{busy ? t("変更中…") : t("パスワードを変更")}</span>
         <span aria-hidden="true">↗</span>
       </button>
@@ -197,6 +211,7 @@ export function ResetPasswordPage() {
 export function EmailChangedPage() {
   const failed = new URLSearchParams(window.location.search).has("error");
   const { t } = useAppData();
+  usePageTitle(t("メールアドレスを変更"));
   return (
     <section className="auth-form auth-form-status">
       <div className="auth-heading">

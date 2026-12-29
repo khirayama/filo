@@ -154,6 +154,7 @@ export function StatusPage() {
     <IconButton
       icon="refresh"
       label={fetchBusy ? t("取得中…") : t("このフィードを取得")}
+      context={sub.feedTitle}
       size={16}
       disabled={refreshing || fetchBusy}
       onClick={() => void refreshFeed(sub.feedId)}
@@ -179,11 +180,11 @@ export function StatusPage() {
             <Spinner />
           ) : (
             <>
-              <div className="fl-card fl-stat-grid">
+              <dl className="fl-card fl-stat-grid">
                 <Stat label={t("購読")} value={String(status.feeds.total)} />
                 <Stat label={t("記事")} value={status.articles.total.toLocaleString()} />
                 <Stat label={t("最終取得")} value={status.feeds.lastFetchedAt ? (isDesktop ? formatTime : formatTimeCompact)(status.feeds.lastFetchedAt, language) : "—"} />
-              </div>
+              </dl>
 
               <section aria-labelledby="filo-status-subscriptions">
                 <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "8px 12px", marginBottom: "12px" }}>
@@ -231,7 +232,7 @@ export function StatusPage() {
                         <SortableHeader label={t("取得")} sortKey="fetchStatus" sort={sort} onSort={changeSort} width="120px" />
                         <SortableHeader label={t("最終取得")} sortKey="lastFetchedAt" sort={sort} onSort={changeSort} width="150px" />
                         <th scope="col" style={{ padding: "8px 0", textAlign: "right", width: "48px" }}>
-                          <span style={{ border: 0, clip: "rect(0 0 0 0)", height: "1px", overflow: "hidden", position: "absolute", width: "1px" }}>{t("操作")}</span>
+                          <span className="fl-sr-only">{t("操作")}</span>
                         </th>
                       </tr>
                     </thead>
@@ -244,7 +245,7 @@ export function StatusPage() {
                             <td style={{ maxWidth: 0, width: "100%" }}>
                               <Link
                                 to={`/subscriptions/${sub.subscriptionId}`}
-                                className="fl-link"
+                                className="fl-link fl-link--inset"
                                 style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                               >
                                 {sub.feedTitle}
@@ -274,7 +275,7 @@ export function StatusPage() {
                           <div style={{ display: "grid", flex: 1, gap: "4px", minWidth: 0 }}>
                             <Link
                               to={`/subscriptions/${sub.subscriptionId}`}
-                              className="fl-link"
+                              className="fl-link fl-link--inset"
                               style={{ fontSize: "14px", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                             >
                               {sub.feedTitle}
@@ -309,8 +310,8 @@ export function StatusPage() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="fl-stat">
-      <span className="fl-stat-label">{label}</span>
-      <span className="fl-stat-value">{value}</span>
+      <dt className="fl-stat-label">{label}</dt>
+      <dd className="fl-stat-value">{value}</dd>
     </div>
   );
 }

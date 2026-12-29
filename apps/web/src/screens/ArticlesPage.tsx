@@ -8,7 +8,7 @@ import { ArticleListControls } from "../components/ArticleListControls";
 import { useDialogs } from "../components/Dialogs";
 import { PullToRefresh } from "../components/PullToRefresh";
 import { Button, EmptyState, ErrorBox, IconButton, Spinner, Toast } from "../components/ui";
-import { ShortcutHelpDialog, useArticleShortcuts } from "../components/useArticleShortcuts";
+import { useArticleShortcuts } from "../components/useArticleShortcuts";
 import { useArticleFilterParams } from "../lib/articleFilters";
 import { detectReadingExtension, launchReadingExtension } from "../lib/extensionBridge";
 import { errorMessage } from "../lib/messages";
@@ -329,7 +329,6 @@ function ArticlesListPage() {
         )}
       </main>
       {markAllNotice ? <Toast message={markAllNotice} /> : null}
-      {shortcuts.helpOpen ? <ShortcutHelpDialog onClose={shortcuts.closeHelp} /> : null}
     </AppShell>
   );
 }

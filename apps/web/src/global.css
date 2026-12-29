@@ -4,15 +4,17 @@
   --fl-surface: #ffffff;
   --fl-text: #1d1d1f;
   --fl-border: #d4d4d8;
+  /* The edge of a field or switch: 3:1 against the page (WCAG 1.4.11). */
+  --fl-control: #8a8a92;
   --fl-muted-border: #e7e7ea;
-  --fl-muted: #6e6e76;
+  --fl-muted: #68686f;
   --fl-danger: #b3261e;
   --fl-danger-bg: #fdecea;
   --fl-accent: #1a56db;
   --fl-on-accent: #ffffff;
   --fl-primary: #1a56db;
   --fl-on-primary: #ffffff;
-  --fl-star: #d99400;
+  --fl-star: #b57700;
   --fl-ok: #2f6a3d;
   --fl-ok-bg: #e3f6e8;
   --fl-ok-border: #4ac26b;
@@ -34,6 +36,7 @@
   --fl-surface: #1f2227;
   --fl-text: #e6e6e8;
   --fl-border: #41454d;
+  --fl-control: #70767f;
   --fl-muted-border: #2c2f35;
   --fl-muted: #9aa0a8;
   --fl-danger: #ef7b74;
@@ -63,6 +66,7 @@
     --fl-surface: #1f2227;
     --fl-text: #e6e6e8;
     --fl-border: #41454d;
+    --fl-control: #70767f;
     --fl-muted-border: #2c2f35;
     --fl-muted: #9aa0a8;
     --fl-danger: #ef7b74;
@@ -174,6 +178,39 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--fl-accent);
   outline-offset: 2px;
+}
+
+/* The focus is moved here when a screen opens; it is not a control. */
+h1:focus {
+  outline: none;
+}
+
+.fl-sr-only {
+  clip-path: inset(50%);
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.fl-skip-link {
+  left: 12px;
+  position: fixed;
+  top: 12px;
+  transform: translateY(-200%);
+  z-index: 50;
+}
+
+.fl-skip-link:focus {
+  transform: none;
+}
+
+/* The sticky header must not cover what the focus scrolls to. */
+html,
+[data-filo-scroll-container] {
+  scroll-padding: calc(var(--fl-header-h) + 8px) 0 16px;
 }
 
 /* ---------- App shell ---------- */
@@ -451,7 +488,8 @@ button.fl-nav-row {
   transition: transform 200ms var(--fl-ease-out);
 }
 
-.fl-nav-disclosure[aria-expanded="true"] svg {
+.fl-nav-disclosure[aria-expanded="true"] svg,
+[aria-expanded="true"] > .fl-nav-disclosure svg {
   transform: rotate(90deg);
 }
 
@@ -477,7 +515,7 @@ button.fl-nav-row {
   overflow: hidden;
 }
 
-.fl-nav-children .fl-nav-row[data-stale="true"] .fl-nav-label {
+.fl-nav-children .fl-nav-row[data-stale="true"]:not([aria-current="page"]) .fl-nav-label {
   color: var(--fl-muted);
 }
 
@@ -525,7 +563,7 @@ button.fl-nav-row {
   color: var(--fl-on-primary);
 }
 
-.fl-btn--primary:hover:not(:disabled) {
+.fl-btn--primary:hover:not([aria-disabled="true"]) {
   filter: brightness(1.08);
 }
 
@@ -534,8 +572,8 @@ button.fl-nav-row {
   border-color: var(--fl-border);
 }
 
-.fl-btn--secondary:hover:not(:disabled),
-.fl-btn--ghost:hover:not(:disabled) {
+.fl-btn--secondary:hover:not([aria-disabled="true"]),
+.fl-btn--ghost:hover:not([aria-disabled="true"]) {
   background: color-mix(in srgb, var(--fl-text) 6%, var(--fl-surface));
 }
 
@@ -543,7 +581,7 @@ button.fl-nav-row {
   color: var(--fl-muted);
 }
 
-.fl-btn--ghost:hover:not(:disabled) {
+.fl-btn--ghost:hover:not([aria-disabled="true"]) {
   color: var(--fl-text);
 }
 
@@ -552,16 +590,16 @@ button.fl-nav-row {
   color: var(--fl-danger);
 }
 
-.fl-btn--danger:hover:not(:disabled) {
+.fl-btn--danger:hover:not([aria-disabled="true"]) {
   background: var(--fl-danger-bg);
 }
 
-.fl-btn:disabled {
+.fl-btn[aria-disabled="true"] {
   cursor: default;
   opacity: 0.45;
 }
 
-.fl-btn--primary:disabled {
+.fl-btn--primary[aria-disabled="true"] {
   background: var(--fl-pressed);
   color: var(--fl-muted);
   opacity: 1;
@@ -593,22 +631,22 @@ button.fl-nav-row {
   width: 8px;
 }
 
-.fl-icon-btn:hover:not(:disabled) {
+.fl-icon-btn:hover:not([aria-disabled="true"]) {
   background: var(--fl-hover);
   color: var(--fl-text);
 }
 
-.fl-icon-btn:active:not(:disabled),
+.fl-icon-btn:active:not([aria-disabled="true"]),
 .fl-icon-btn[aria-haspopup][aria-expanded="true"] {
   background: var(--fl-pressed);
 }
 
-.fl-icon-btn:disabled {
+.fl-icon-btn[aria-disabled="true"] {
   cursor: default;
   opacity: 0.4;
 }
 
-.fl-icon-btn--spinning:disabled {
+.fl-icon-btn--spinning[aria-disabled="true"] {
   opacity: 1;
 }
 
@@ -616,7 +654,7 @@ button.fl-nav-row {
   animation: fl-spin 0.8s linear infinite;
 }
 
-.fl-icon-btn--danger:hover:not(:disabled) {
+.fl-icon-btn--danger:hover:not([aria-disabled="true"]) {
   background: var(--fl-danger-bg);
   color: var(--fl-danger) !important;
 }
@@ -642,7 +680,7 @@ button.fl-nav-row {
 .fl-input,
 .fl-select {
   background: var(--fl-surface);
-  border: 1px solid var(--fl-border);
+  border: 1px solid var(--fl-control);
   border-radius: var(--fl-radius);
   color: var(--fl-text);
   font-size: 14px;
@@ -660,7 +698,8 @@ button.fl-nav-row {
 .fl-select:focus {
   border-color: var(--fl-accent);
   box-shadow: 0 0 0 3px var(--fl-accent-soft);
-  outline: none;
+  /* Drawn only where the system replaces the colors above. */
+  outline: 2px solid transparent;
 }
 
 .fl-select {
@@ -710,13 +749,13 @@ button.fl-nav-row {
 
 .fl-chip[aria-pressed="true"] {
   background: var(--fl-accent-soft);
-  border-color: color-mix(in srgb, var(--fl-accent) 45%, transparent);
+  border-color: var(--fl-accent);
   color: var(--fl-accent);
   font-weight: 600;
 }
 
 .fl-switch {
-  background: var(--fl-border);
+  background: var(--fl-control);
   border: 0;
   border-radius: 999px;
   cursor: pointer;
@@ -884,6 +923,10 @@ button.fl-nav-row {
   background: var(--fl-hover);
 }
 
+.fl-menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
 .fl-menu-item--danger {
   color: var(--fl-danger);
 }
@@ -977,6 +1020,12 @@ button.fl-nav-row {
 .fl-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* The text is cut off at its box, which would cut the ring too. */
+.fl-link--inset:focus-visible {
+  border-radius: 4px;
+  outline-offset: -2px;
 }
 
 .fl-toast {
@@ -1073,6 +1122,50 @@ button.fl-nav-row {
   margin-top: 16px;
 }
 
+.fl-shortcuts {
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+  width: 100%;
+}
+
+.fl-shortcuts + .fl-shortcuts {
+  margin-top: 16px;
+}
+
+.fl-shortcuts caption {
+  color: var(--fl-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding-bottom: 4px;
+  text-align: left;
+}
+
+.fl-shortcuts th {
+  font-weight: 400;
+  padding: 4px 12px 4px 0;
+  text-align: left;
+  white-space: nowrap;
+  width: 116px;
+}
+
+.fl-shortcuts td {
+  padding: 4px 0;
+}
+
+.fl-shortcuts kbd {
+  background: var(--fl-hover);
+  border: 1px solid var(--fl-border);
+  border-radius: 4px;
+  display: inline-block;
+  font: inherit;
+  font-size: 12px;
+  margin-right: 4px;
+  min-width: 24px;
+  padding: 1px 6px;
+  text-align: center;
+}
+
 .fl-license {
   border-top: 1px solid var(--fl-muted-border);
   font-size: 14px;
@@ -1131,6 +1224,16 @@ button.fl-nav-row {
 
 .fl-article-row[data-active="true"] {
   box-shadow: inset 3px 0 0 var(--fl-accent);
+}
+
+/* The title is cut off at its box, so the row shows its focus ring. */
+.fl-article-row:has(.fl-article-title:focus-visible) {
+  outline: 2px solid var(--fl-accent);
+  outline-offset: -2px;
+}
+
+.fl-article-title:focus {
+  outline: none;
 }
 
 .fl-article-row:active {
@@ -1194,7 +1297,7 @@ a.fl-article-feed:hover span {
 
 .fl-translation-toggle {
   background: transparent;
-  border: 1px solid var(--fl-border);
+  border: 1px solid var(--fl-control);
   border-radius: 4px;
   color: var(--fl-muted);
   cursor: pointer;
@@ -1222,6 +1325,13 @@ a.fl-article-feed:hover span {
 
 .fl-translation-toggle--placeholder {
   visibility: hidden;
+}
+
+/* The label stays small; the target reaches 24px. */
+.fl-translation-toggle::after {
+  content: "";
+  inset: -5px -4px;
+  position: absolute;
 }
 
 .fl-translation-toggle:hover {
@@ -1281,14 +1391,15 @@ a.fl-article-feed:hover span {
 
 .fl-article-row--desktop .fl-article-actions {
   background: var(--fl-row-hover);
-  bottom: 0;
+  /* Leaves the row's focus ring uncovered. */
+  bottom: 2px;
   box-shadow: -24px 0 16px -8px var(--fl-row-hover);
   opacity: 0;
   padding-left: 8px;
   pointer-events: none;
   position: absolute;
   right: calc(var(--fl-page-gutter) - 6px);
-  top: 0;
+  top: 2px;
   transition: opacity 120ms ease;
   z-index: 2;
 }
@@ -1410,6 +1521,11 @@ a.fl-article-feed:hover span {
 .fl-stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.fl-stat-grid,
+.fl-stat-value {
+  margin: 0;
 }
 
 .fl-stat {
@@ -1657,11 +1773,11 @@ a.fl-article-feed:hover span {
 
 .auth-field input {
   background: color-mix(in srgb, var(--fl-bg) 72%, var(--fl-surface));
-  border: 1px solid var(--fl-border);
+  border: 1px solid var(--fl-control);
   border-radius: 14px;
   color: var(--fl-text);
   min-height: 52px;
-  outline: none;
+  outline: 2px solid transparent;
   padding: 0 15px;
   transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
   width: 100%;
@@ -1704,11 +1820,11 @@ a.fl-article-feed:hover span {
 
 .auth-primary-button {
   align-items: center;
-  background: linear-gradient(135deg, var(--fl-accent), #7658e8);
+  background: linear-gradient(135deg, var(--fl-primary), #7658e8);
   border: 0;
   border-radius: 14px;
   box-shadow: 0 12px 24px color-mix(in srgb, var(--fl-accent) 26%, transparent);
-  color: var(--fl-on-accent);
+  color: var(--fl-on-primary);
   cursor: pointer;
   display: flex;
   font-weight: 750;
@@ -1719,16 +1835,16 @@ a.fl-article-feed:hover span {
   width: 100%;
 }
 
-.auth-primary-button:hover:not(:disabled) {
+.auth-primary-button:hover:not([aria-disabled="true"]) {
   box-shadow: 0 16px 30px color-mix(in srgb, var(--fl-accent) 34%, transparent);
   transform: translateY(-1px);
 }
 
-.auth-primary-button:active:not(:disabled) {
+.auth-primary-button:active:not([aria-disabled="true"]) {
   transform: scale(0.98);
 }
 
-.auth-primary-button:disabled {
+.auth-primary-button[aria-disabled="true"] {
   cursor: wait;
   opacity: 0.62;
 }
@@ -1802,8 +1918,8 @@ a.fl-article-feed:hover span {
     transition: none;
   }
 
-  .auth-primary-button:hover:not(:disabled),
-  .auth-primary-button:active:not(:disabled) {
+  .auth-primary-button:hover:not([aria-disabled="true"]),
+  .auth-primary-button:active:not([aria-disabled="true"]) {
     transform: none;
   }
 }
@@ -1883,4 +1999,61 @@ a.fl-article-feed:hover span {
   box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
   border-radius: 999px;
   white-space: nowrap;
+}
+
+/* ---------- System contrast settings ---------- */
+
+@media (prefers-contrast: more) {
+  :root:root:root:root {
+    --fl-border: var(--fl-muted);
+    --fl-control: var(--fl-text);
+    --fl-muted-border: var(--fl-muted);
+  }
+
+  .fl-article-row[data-read="false"] .fl-article-title {
+    font-weight: 700;
+  }
+}
+
+/* Forced colors drop backgrounds and shadows, so states that rely on them get
+   a border or a system color. */
+@media (forced-colors: active) {
+  .fl-switch,
+  .fl-dialog,
+  .fl-menu,
+  .fl-toast,
+  .fl-btn--primary,
+  .fl-btn--ghost {
+    border: 1px solid;
+  }
+
+  .fl-switch::after {
+    background: ButtonText;
+    top: 1px;
+  }
+
+  .fl-switch[aria-checked="true"],
+  .fl-chip[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .fl-nav-row[aria-current="page"],
+  .fl-article-row[data-active="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .fl-nav-alert,
+  .fl-icon-btn-dot,
+  .fl-status::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  [aria-disabled="true"] {
+    color: GrayText;
+    opacity: 1;
+  }
 }

@@ -11,6 +11,10 @@ declare global {
 
 const MEASUREMENT_ID = "G-DDB2609MRP";
 
+// The document title names the user's own tags and feeds, so analytics always
+// gets this one instead.
+const PAGE_TITLE = "Filo";
+
 // The URL analytics may see: never the query or fragment, which can carry a
 // password-reset token or other secrets.
 function analyticsLocation(pathname: string): string {
@@ -34,6 +38,7 @@ export function initAnalytics(): void {
   window.gtag("config", MEASUREMENT_ID, {
     send_page_view: false,
     page_location: analyticsLocation(window.location.pathname),
+    page_title: PAGE_TITLE,
   });
   const script = document.createElement("script");
   script.async = true;
@@ -66,12 +71,12 @@ export function isPrivatePagePath(pathname: string): boolean {
 export function trackPageView(pathname: string) {
   const pagePath = pathname || "/";
   if (typeof window === "undefined" || typeof window.gtag !== "function") return;
-  window.gtag("set", { page_location: analyticsLocation(pagePath) });
+  window.gtag("set", { page_location: analyticsLocation(pagePath), page_title: PAGE_TITLE });
   if (isPrivatePagePath(pagePath)) return;
   trackEvent("page_view", {
     page_location: analyticsLocation(pagePath),
     page_path: pagePath,
-    page_title: document.title,
+    page_title: PAGE_TITLE,
   });
 }
 

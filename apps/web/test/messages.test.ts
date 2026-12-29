@@ -1,4 +1,5 @@
 import { strict as assert } from "node:assert";
+import { readdirSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { createServer, type ViteDevServer } from "vite";
 
@@ -34,4 +35,19 @@ test("every API error is translated in every language", () => {
 
 test("an unknown error code falls back to the generic text", () => {
   assert.equal(messages.errorMessageForCode("something_new"), messages.errorMessageForCode(undefined));
+});
+
+test("every text on screen is translated in every language", () => {
+  const sources = new Set<string>();
+  for (const directory of ["../src/screens/", "../src/components/"]) {
+    for (const name of readdirSync(new URL(directory, import.meta.url))) {
+      const code = readFileSync(new URL(name, new URL(directory, import.meta.url)), "utf8");
+      for (const [, source] of code.matchAll(/\bt\("([^"]+)"/g)) sources.add(source!);
+      // Lines of the shortcut help: keys, two spaces, then what they do.
+      for (const [, source] of code.matchAll(/"([^"\n]+ {2}[^"\n]+)"/g)) sources.add(source!);
+    }
+  }
+  const missing = messages.SUPPORTED_LANGUAGES.filter((language) => language !== "ja")
+    .flatMap((language) => [...sources].filter((source) => /[ぁ-んァ-ヶ]/.test(messages.translate(source, language))).map((source) => `${language}: ${source}`));
+  assert.deepEqual(missing, []);
 });

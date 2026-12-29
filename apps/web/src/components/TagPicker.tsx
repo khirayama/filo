@@ -9,12 +9,15 @@ export function TagPicker({
   tags,
   selectedIds,
   onToggle,
+  context,
   variant = "icon",
 }: {
   id: string;
   tags: Tag[];
   selectedIds: number[];
   onToggle: (tagId: number) => void;
+  // The subscription, where the button repeats down a list.
+  context?: string;
   variant?: "icon" | "button";
 }) {
   const { t } = useAppData();
@@ -27,6 +30,7 @@ export function TagPicker({
         <IconButton
           icon="tag"
           label={t("タグを編集")}
+          context={context}
           size={16}
           ariaExpanded={open}
           ariaHaspopup="dialog"
@@ -34,7 +38,7 @@ export function TagPicker({
           onClick={() => setOpen((v) => !v)}
         />
       ) : (
-        <Button small icon="tag" onClick={() => setOpen((v) => !v)}>
+        <Button small icon="tag" ariaExpanded={open} ariaHaspopup="dialog" ariaControls={id} onClick={() => setOpen((v) => !v)}>
           {t("タグを編集")}
         </Button>
       )}

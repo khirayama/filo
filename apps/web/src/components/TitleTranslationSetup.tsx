@@ -140,7 +140,7 @@ export function TitleTranslationSetup() {
                 {entry.status === "installed" ? (
                   <span style={{ color: palette.muted, fontSize: "13px" }}>{t("準備済み")}</span>
                 ) : entry.status === "downloadable" ? (
-                  <Button small ariaBusy={preparing === entry.code} disabled={preparing != null} onClick={() => void prepare(entry.code)}>
+                  <Button small ariaLabel={`${preparing === entry.code ? t("ダウンロード中…") : t("ダウンロード")}: ${displayName(entry.code)}`} ariaBusy={preparing === entry.code} disabled={preparing != null} onClick={() => void prepare(entry.code)}>
                     {preparing === entry.code ? t("ダウンロード中…") : t("ダウンロード")}
                   </Button>
                 ) : (

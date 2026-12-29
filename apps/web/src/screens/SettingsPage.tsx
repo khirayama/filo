@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../api/useApi";
 import type { CreatedApiToken, DeletionAccepted, OpmlImportJob, Settings } from "../api/types";
@@ -17,7 +17,10 @@ import {
   Spinner,
   Switch,
   palette,
+  useAnnouncement,
 } from "../components/ui";
+import { ShortcutHelpDialog } from "../components/ShortcutHelpDialog";
+import { setShortcutsEnabled, shortcutsEnabled, subscribeShortcutsEnabled } from "../lib/articleShortcuts";
 import { errorMessage, LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from "../lib/messages";
 import { trackEvent } from "../lib/analytics";
 
@@ -27,12 +30,19 @@ export function SettingsPage() {
   const { settings, loading, error: loadError, refresh, setSettings, language, t } = useAppData();
   const { supported: translationSupported, setShowSetup } = useTitleTranslation();
   const { data: session } = authClient.useSession();
-  const [dialog, setDialog] = useState<"email" | "password" | "delete" | LicenseKind | null>(null);
+  const [dialog, setDialog] = useState<"email" | "password" | "delete" | "shortcuts" | LicenseKind | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
+  const singleKeyShortcuts = useSyncExternalStore(subscribeShortcutsEnabled, shortcutsEnabled);
   const [error, setError] = useState<string | null>(null);
   const [importJob, setImportJob] = useState<OpmlImportJob | null>(null);
   const [createdToken, setCreatedToken] = useState<CreatedApiToken | null>(null);
   const [importing, setImporting] = useState(false);
+  useAnnouncement(
+    !importJob ? null
+      : importJob.status === "completed"
+        ? `${t("インポート完了")} ${t("追加 {created} / スキップ {skipped} / 失敗 {failed}", { created: importJob.created ?? 0, skipped: importJob.skipped ?? 0, failed: importJob.failed ?? 0 })}`
+        : importJob.status === "failed" ? t("インポート失敗") : t("インポート処理中…"),
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pollRef = useRef<number | null>(null);
 
@@ -159,12 +169,13 @@ export function SettingsPage() {
                 <SettingRow label={t("言語")} hint={t("一覧の翻訳トグルは、タイトルをこの言語へ翻訳します。")} htmlFor="setting-language">
                   <select
                     id="setting-language"
+                    aria-describedby="setting-language-hint"
                     className="fl-select"
                     value={settings.language}
                     onChange={(e) => void update({ language: e.target.value as Settings["language"] })}
                     style={selectStyle}
                   >
-                    {SUPPORTED_LANGUAGES.map((code) => <option key={code} value={code}>{LANGUAGE_NAMES[code]}</option>)}
+                    {SUPPORTED_LANGUAGES.map((code) => <option key={code} value={code} lang={code}>{LANGUAGE_NAMES[code]}</option>)}
                   </select>
                 </SettingRow>
                 <SettingRow label={t("記事の並び順")} htmlFor="setting-article-sort">
@@ -186,6 +197,12 @@ export function SettingsPage() {
                     onChange={(markReadOnOpen) => void update({ markReadOnOpen })}
                   />
                 </SettingRow>
+                <SettingRow label={t("キーボードショートカット")} hint={t("文字キーや数字キーだけで操作します。この端末だけの設定です。")} htmlFor="setting-shortcuts" inline>
+                  <div style={{ alignItems: "center", display: "flex", flexShrink: 0, gap: "12px" }}>
+                    <Button small onClick={() => setDialog("shortcuts")}>{t("一覧を表示")}</Button>
+                    <Switch id="setting-shortcuts" checked={singleKeyShortcuts} onChange={setShortcutsEnabled} describedBy="setting-shortcuts-hint" />
+                  </div>
+                </SettingRow>
               </SettingSection>
 
               <SettingSection title={t("翻訳")}>
@@ -202,6 +219,7 @@ export function SettingsPage() {
                         <FilterChip
                           key={code}
                           label={LANGUAGE_NAMES[code]}
+                          lang={code}
                           active={checked}
                           onClick={() => {
                             const next = checked
@@ -294,6 +312,7 @@ export function SettingsPage() {
       {dialog === "email" ? <EmailChangeDialog onClose={closeDialog} /> : null}
       {dialog === "password" ? <PasswordChangeDialog onClose={closeDialog} /> : null}
       {dialog === "openSource" || dialog === "bundledAssets" ? <LicensesDialog kind={dialog} onClose={closeDialog} /> : null}
+      {dialog === "shortcuts" ? <ShortcutHelpDialog onClose={closeDialog} /> : null}
       {dialog === "delete" ? <AccountDeletionDialog onAccepted={accountDeletionAccepted} onClose={closeDialog} /> : null}
     </AppShell>
   );
@@ -317,7 +336,7 @@ function SettingRow({ label, hint, htmlFor, inline, children }: { label: string;
     <div className={`fl-card-row${inline ? "" : " fl-card-row--stack"}`}>
       <div className="fl-card-row-text">
         {htmlFor ? <label htmlFor={htmlFor} style={{ fontSize: "14px" }}>{label}</label> : <span style={{ fontSize: "14px" }}>{label}</span>}
-        {hint ? <span className="fl-card-row-hint">{hint}</span> : null}
+        {hint ? <span id={htmlFor ? `${htmlFor}-hint` : undefined} className="fl-card-row-hint">{hint}</span> : null}
       </div>
       {children}
     </div>

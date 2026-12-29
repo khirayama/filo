@@ -5,9 +5,10 @@ import { trackEvent } from "../lib/analytics";
 import { errorMessage } from "../lib/messages";
 import { useAppData } from "./AppDataContext";
 import { useDialogs } from "./Dialogs";
-import { Button, ErrorBox, Spinner } from "./ui";
+import { Button, ErrorBox, Spinner, useAnnouncement, useKeepFocus } from "./ui";
 
 const MAX_NAME_LENGTH = 50;
+const TOKEN_NAME_ID = "api-token-name";
 
 // The rows of the API token card in the settings: issue a token, copy it while
 // it is shown, and delete the ones no longer used. The page holds the created
@@ -20,6 +21,9 @@ export function ApiTokens({ created, onCreatedChange }: { created: CreatedApiTok
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<unknown>(null);
+
+  const keepFocus = useKeepFocus();
+  useAnnouncement(created ? t("このトークンは今だけ表示されます。コピーして安全な場所に保管してください。") : null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -36,6 +40,7 @@ export function ApiTokens({ created, onCreatedChange }: { created: CreatedApiTok
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
+    if (creating) return;
     setCreating(true);
     setError(null);
     try {
@@ -63,6 +68,7 @@ export function ApiTokens({ created, onCreatedChange }: { created: CreatedApiTok
     try {
       await api.deleteApiToken(token.id);
       trackEvent("delete_api_token");
+      keepFocus(TOKEN_NAME_ID);
       setTokens((current) => current?.filter(({ id }) => id !== token.id) ?? null);
       if (created?.id === token.id) onCreatedChange(null);
     } catch (e) {
@@ -78,6 +84,7 @@ export function ApiTokens({ created, onCreatedChange }: { created: CreatedApiTok
         </span>
         <div style={{ display: "flex", gap: "8px" }}>
           <input
+            id={TOKEN_NAME_ID}
             type="text"
             className="fl-input"
             aria-label={t("トークンの名前")}
@@ -104,7 +111,7 @@ export function ApiTokens({ created, onCreatedChange }: { created: CreatedApiTok
             <span style={{ fontSize: "14px", overflowWrap: "anywhere" }}>{token.name || t("名前なし")}</span>
             <span className="fl-card-row-hint">{t("{date}に発行", { date: new Date(token.createdAt).toLocaleDateString(language) })}</span>
           </div>
-          <Button small onClick={() => void remove(token)}>{t("削除")}</Button>
+          <Button small ariaLabel={`${t("削除")}: ${token.name || t("名前なし")}`} onClick={() => void remove(token)}>{t("削除")}</Button>
         </div>
       ))}
     </>
@@ -118,7 +125,7 @@ function CreatedToken({ created }: { created: CreatedApiToken }) {
 
   return (
     <div className="fl-card-row fl-card-row--column" role="group" aria-label={t("トークン")}>
-      <p role="status" style={{ fontSize: "13px", lineHeight: 1.6, margin: 0 }}>
+      <p style={{ fontSize: "13px", lineHeight: 1.6, margin: 0 }}>
         {t("このトークンは今だけ表示されます。コピーして安全な場所に保管してください。")}
       </p>
       <Copyable label={t("トークン")} value={created.token} />
@@ -148,6 +155,8 @@ function Copyable({ label, value }: { label: string; value: string }) {
     return () => window.clearTimeout(timer);
   }, [copied]);
 
+  useAnnouncement(copied ? t("コピーしました") : null);
+
   const copy = () => {
     void navigator.clipboard?.writeText(value).then(() => setCopied(true), () => undefined);
   };
@@ -156,7 +165,7 @@ function Copyable({ label, value }: { label: string; value: string }) {
     <div className="fl-field">
       <div style={{ alignItems: "center", display: "flex", gap: "8px", justifyContent: "space-between" }}>
         <span className="fl-field-label">{label}</span>
-        <Button small onClick={copy}>{copied ? t("コピーしました") : t("コピー")}</Button>
+        <Button small ariaLabel={`${copied ? t("コピーしました") : t("コピー")}: ${label}`} onClick={copy}>{copied ? t("コピーしました") : t("コピー")}</Button>
       </div>
       <pre className="fl-code">{value}</pre>
     </div>

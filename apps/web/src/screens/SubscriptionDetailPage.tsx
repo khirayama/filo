@@ -12,7 +12,7 @@ import { PullToRefresh } from "../components/PullToRefresh";
 import { SubscriptionHealth } from "../components/SubscriptionHealth";
 import { TagPicker } from "../components/TagPicker";
 import { Button, EmptyState, ErrorBox, IconButton, MenuItem, Spinner, Toast, palette, usePopover } from "../components/ui";
-import { ShortcutHelpDialog, useArticleShortcuts } from "../components/useArticleShortcuts";
+import { useArticleShortcuts } from "../components/useArticleShortcuts";
 import { useSubscriptionFetchPolling } from "../components/useSubscriptionFetchPolling";
 import { useArticleFilterParams } from "../lib/articleFilters";
 import { errorMessage } from "../lib/messages";
@@ -392,7 +392,6 @@ export function SubscriptionDetailPage() {
         ) : null}
       </main>
       {markAllNotice ? <Toast message={markAllNotice} /> : null}
-      {shortcuts.helpOpen ? <ShortcutHelpDialog onClose={shortcuts.closeHelp} /> : null}
     </AppShell>
   );
 }

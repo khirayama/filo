@@ -6,6 +6,8 @@ import type { DeletionStatus } from "../api/types";
 import { Badge, Button, Spinner, palette } from "../components/ui";
 import { Brand } from "../components/Brand";
 import { useAppData } from "../components/AppDataContext";
+import { focusPageTitle, PAGE_TITLE_ID } from "../lib/focus";
+import { usePageTitle } from "../lib/pageTitle";
 
 const DELETION_TOKEN_KEY = "filo:deletionToken";
 const POLL_INTERVAL_MS = 4000;
@@ -31,6 +33,9 @@ export function AccountDeletionPage() {
   const navigate = useNavigate();
   const { t } = useAppData();
   const [status, setStatus] = useState<DeletionStatus | null>(null);
+  usePageTitle(t("アカウント削除"));
+
+  useEffect(focusPageTitle, []);
 
   // Polls until the job settles. Signing out at the end changes `api`, so the
   // loop keeps its own token and stops itself instead of restarting.
@@ -68,8 +73,8 @@ export function AccountDeletionPage() {
     <main style={{ padding: "48px var(--fl-page-gutter)" }}>
       <section style={{ display: "grid", gap: "20px", margin: "0 auto", maxWidth: "560px" }}>
         <Brand size={28} />
-        <h1 style={{ fontSize: "22px", margin: 0 }}>{t("アカウント削除")}</h1>
-        <section className="fl-card" style={{ display: "grid", gap: "12px", justifyItems: "start", lineHeight: 1.6, padding: "20px" }}>
+        <h1 id={PAGE_TITLE_ID} tabIndex={-1} style={{ fontSize: "22px", margin: 0 }}>{t("アカウント削除")}</h1>
+        <section aria-live="polite" className="fl-card" style={{ display: "grid", gap: "12px", justifyItems: "start", lineHeight: 1.6, padding: "20px" }}>
           {!status ? (
             <Spinner label={t("状態を確認しています…")} />
           ) : status.status === "completed" ? (

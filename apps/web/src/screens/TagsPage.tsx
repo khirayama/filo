@@ -11,7 +11,9 @@ import {
   IconButton,
   Spinner,
   palette,
+  useKeepFocus,
 } from "../components/ui";
+import { announce } from "../lib/announce";
 import { errorMessage } from "../lib/messages";
 import { moveItem } from "../lib/reorder";
 
@@ -29,6 +31,7 @@ export function TagsPage() {
   const [moving, setMoving] = useState(false);
   const loading = appData.loading;
   const load = appData.refresh;
+  const keepFocus = useKeepFocus();
 
   useEffect(() => {
     setTags(appData.tags);
@@ -59,6 +62,7 @@ export function TagsPage() {
   };
 
   const cancelEdit = () => {
+    if (editingTag) keepFocus(`edit-tag-${editingTag.id}`);
     setEditingTag(null);
   };
 
@@ -74,7 +78,7 @@ export function TagsPage() {
     }
     try {
       await api.updateTag(editingTag.id, patch);
-      setEditingTag(null);
+      cancelEdit();
       await load();
     } catch (e) {
       setError(errorMessage(e, language));
@@ -90,6 +94,9 @@ export function TagsPage() {
     if (!confirmed) return;
     try {
       await api.deleteTag(tag.id);
+      const index = tags.findIndex(({ id }) => id === tag.id);
+      const neighbor = tags[index + 1] ?? tags[index - 1];
+      keepFocus(...(neighbor ? [`delete-tag-${neighbor.id}`] : []), "new-tag-name");
       await load();
     } catch (e) {
       setError(errorMessage(e, language));
@@ -97,12 +104,15 @@ export function TagsPage() {
   };
 
   const move = async (tagId: number, direction: -1 | 1) => {
-    const next = moveItem(tags, tagId, direction, (t) => t.id);
+    const next = moveItem(tags, tagId, direction, ({ id }) => id);
     if (!next) return;
+    keepFocus(`move-tag-${direction === -1 ? "up" : "down"}-${tagId}`);
     setTags(next);
+    const position = next.findIndex(({ id }) => id === tagId);
+    announce(t("{name}を{total}件中{position}番目に移動しました。", { name: next[position]!.name, position: position + 1, total: next.length }));
     setMoving(true);
     try {
-      await api.reorderTags(next.map((t) => t.id));
+      await api.reorderTags(next.map(({ id }) => id));
       void load();
     } catch (e) {
       setError(errorMessage(e, language));
@@ -153,6 +163,11 @@ export function TagsPage() {
                         event.preventDefault();
                         void saveEdit();
                       }}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+                        event.preventDefault();
+                        cancelEdit();
+                      }}
                       style={{ alignItems: "center", display: "flex", flex: 1, flexWrap: "wrap", gap: "8px" }}
                     >
                       <input
@@ -161,7 +176,7 @@ export function TagsPage() {
                         aria-label={t("色")}
                         value={editColor || "#3B82F6"}
                         onChange={(e) => setEditColor(e.target.value)}
-                        style={{ background: "transparent", border: `1px solid ${palette.border}`, borderRadius: "var(--fl-radius)", cursor: "pointer", flexShrink: 0, height: "36px", padding: "4px", width: "36px" }}
+                        style={{ background: "transparent", border: `1px solid ${palette.control}`, borderRadius: "var(--fl-radius)", cursor: "pointer", flexShrink: 0, height: "36px", padding: "4px", width: "36px" }}
                       />
                       <input
                         id={`edit-tag-name-${tag.id}`}
@@ -197,10 +212,10 @@ export function TagsPage() {
                         </span>
                       </div>
                       <div className="fl-reveal" style={{ alignItems: "center", display: "flex", gap: "2px" }}>
-                        <IconButton icon="chevronUp" label={t("上へ")} size={16} disabled={moving || index === 0} onClick={() => void move(tag.id, -1)} />
-                        <IconButton icon="chevronDown" label={t("下へ")} size={16} disabled={moving || index === tags.length - 1} onClick={() => void move(tag.id, 1)} />
-                        <IconButton icon="pencil" label={t("編集")} size={16} onClick={() => startEdit(tag)} />
-                        <IconButton icon="trash" label={t("削除")} size={16} danger onClick={() => void remove(tag)} />
+                        <IconButton id={`move-tag-up-${tag.id}`} icon="chevronUp" label={t("上へ")} context={tag.name} size={16} disabled={moving || index === 0} onClick={() => void move(tag.id, -1)} />
+                        <IconButton id={`move-tag-down-${tag.id}`} icon="chevronDown" label={t("下へ")} context={tag.name} size={16} disabled={moving || index === tags.length - 1} onClick={() => void move(tag.id, 1)} />
+                        <IconButton id={`edit-tag-${tag.id}`} icon="pencil" label={t("編集")} context={tag.name} size={16} onClick={() => startEdit(tag)} />
+                        <IconButton id={`delete-tag-${tag.id}`} icon="trash" label={t("削除")} context={tag.name} size={16} danger onClick={() => void remove(tag)} />
                       </div>
                     </>
                   )}

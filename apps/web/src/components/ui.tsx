@@ -1,69 +1,110 @@
-import { useEffect, useRef, useState, type AriaAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type AriaAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { announce } from "../lib/announce";
+import { focusPageTitle, focusableElements, isFocusLost, trapTab } from "../lib/focus";
 import { Icon, type IconName } from "./icons";
 import { useAppData } from "./AppDataContext";
 
 export { Icon, type IconName } from "./icons";
 
 export function useDialogFocus(open: boolean, containerId: string, onClose: () => void) {
-  const previousFocus = useRef<HTMLElement | null>(null);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
-    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const container = document.getElementById(containerId);
-    const focusable = container?.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
-    focusable?.[0]?.focus();
+    focusableElements(container)[0]?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
-        return;
-      }
-      if (event.key !== "Tab" || !focusable || focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
+        close.current();
+      } else {
+        trapTab(event, container);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      previousFocus.current?.focus();
-      previousFocus.current = null;
+      previousFocus?.focus();
+      if (isFocusLost()) focusPageTitle();
     };
-  }, [containerId, onClose, open]);
+  }, [containerId, open]);
 }
 
-// Popovers close on Escape and on a pointer press outside their anchor.
+// A popover (`.fl-menu`) under the button that opens it. It takes the focus
+// while open and gives it back to the button. It closes on Escape and when the
+// focus or a pointer press goes elsewhere; the arrow keys walk a `role="menu"`.
 export function usePopover(): { open: boolean; setOpen: (open: boolean | ((current: boolean) => boolean)) => void; ref: RefObject<HTMLDivElement | null> } {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    const anchor = ref.current;
+    const popup = anchor?.querySelector(".fl-menu");
+    const trigger = anchor?.querySelector<HTMLElement>("[aria-haspopup]");
+    const isMenu = popup?.getAttribute("role") === "menu";
+    focusableElements(popup)[0]?.focus({ preventScroll: true });
+
+    // Listens ahead of the page, so that Escape closes only the popover and
+    // not the drawer around it.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         setOpen(false);
+        return;
       }
+      if (!isMenu || !popup?.contains(document.activeElement)) return;
+      if (event.key === "Tab") {
+        // From the button, Tab goes on to its neighbour.
+        trigger?.focus();
+        setOpen(false);
+        return;
+      }
+      const items = focusableElements(popup);
+      const index = items.indexOf(document.activeElement as HTMLElement);
+      const target = event.key === "ArrowDown" ? items[(index + 1) % items.length]
+        : event.key === "ArrowUp" ? items[(index - 1 + items.length) % items.length]
+          : event.key === "Home" ? items[0]
+            : event.key === "End" ? items[items.length - 1]
+              : undefined;
+      if (!target) return;
+      event.preventDefault();
+      target.focus();
     };
-    const onPointerDown = (event: PointerEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    const closeOutside = (event: Event) => {
+      if (anchor && !anchor.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      if (isFocusLost()) trigger?.focus({ preventScroll: true });
     };
   }, [open]);
 
   return { open, setOpen, ref };
+}
+
+// Holds on to the focus when the focused control moves in a list or goes away
+// with its row. The caller names, by id, the controls to try in its place.
+export function useKeepFocus(): (...ids: string[]) => void {
+  const wanted = useRef<{ from: Element | null; ids: string[] } | null>(null);
+  useEffect(() => {
+    if (!wanted.current || document.activeElement === wanted.current.from) return;
+    if (isFocusLost()) {
+      const target = wanted.current.ids.map((id) => document.getElementById(id)).find((element) => element !== null);
+      if (target) target.focus();
+      else focusPageTitle();
+    }
+    wanted.current = null;
+  });
+  return useCallback((...ids: string[]) => { wanted.current = { from: document.activeElement, ids }; }, []);
 }
 
 // All colors resolve to CSS variables declared in global.css so that the
@@ -78,6 +119,7 @@ export const palette = {
   danger: "var(--fl-danger)",
   dangerBg: "var(--fl-danger-bg)",
   accent: "var(--fl-accent)",
+  control: "var(--fl-control)",
   star: "var(--fl-star)",
   ok: "var(--fl-ok)",
   warn: "var(--fl-warn)",
@@ -85,6 +127,9 @@ export const palette = {
 
 type ButtonKind = "primary" | "secondary" | "ghost" | "danger";
 
+// A disabled button stays focusable, so a button that waits for its own action
+// (or has just moved a row to the end) does not drop the keyboard focus. The
+// press is swallowed, which also stops the form a submit button belongs to.
 export function Button({
   children,
   onClick,
@@ -96,6 +141,10 @@ export function Button({
   title,
   ariaBusy,
   ariaDescribedBy,
+  ariaExpanded,
+  ariaHaspopup,
+  ariaControls,
+  ariaLabel,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -107,12 +156,23 @@ export function Button({
   title?: string;
   ariaBusy?: boolean;
   ariaDescribedBy?: string;
+  ariaExpanded?: boolean;
+  ariaHaspopup?: AriaAttributes["aria-haspopup"];
+  ariaControls?: string;
+  ariaLabel?: string;
 }) {
   return (
     <button
       type={type}
-      onClick={onClick}
-      disabled={disabled}
+      onClick={(event) => {
+        if (disabled) event.preventDefault();
+        else onClick?.();
+      }}
+      aria-disabled={disabled || undefined}
+      aria-expanded={ariaExpanded}
+      aria-haspopup={ariaHaspopup}
+      aria-controls={ariaControls}
+      aria-label={ariaLabel}
       title={title}
       aria-busy={ariaBusy}
       aria-describedby={ariaDescribedBy}
@@ -124,9 +184,9 @@ export function Button({
   );
 }
 
-export function FilterChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+export function FilterChip({ label, lang, active, onClick }: { label: string; lang?: string; active: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className="fl-chip">
+    <button type="button" lang={lang} onClick={onClick} aria-pressed={active} className="fl-chip">
       {label}
     </button>
   );
@@ -141,7 +201,7 @@ export function MenuItem({ label, onClick, danger, icon, role }: { label: string
   );
 }
 
-export function Switch({ id, checked, onChange, label }: { id?: string; checked: boolean; onChange: (checked: boolean) => void; label?: string }) {
+export function Switch({ id, checked, onChange, label, describedBy }: { id?: string; checked: boolean; onChange: (checked: boolean) => void; label?: string; describedBy?: string }) {
   return (
     <button
       id={id}
@@ -149,6 +209,7 @@ export function Switch({ id, checked, onChange, label }: { id?: string; checked:
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      aria-describedby={describedBy}
       className="fl-switch"
       onClick={() => onChange(!checked)}
     />
@@ -170,11 +231,15 @@ export function Spinner({ label = "読み込み中…" }: { label?: string }) {
 }
 
 export function Toast({ message }: { message: string }) {
-  return (
-    <p role="status" aria-live="polite" className="fl-toast">
-      {message}
-    </p>
-  );
+  useAnnouncement(message);
+  return <p className="fl-toast">{message}</p>;
+}
+
+// Speaks a status shown on screen, now and each time it changes.
+export function useAnnouncement(message: string | null) {
+  useEffect(() => {
+    if (message) announce(message);
+  }, [message]);
 }
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
@@ -248,8 +313,10 @@ export function StatusText({ children, tone = "muted" }: { children: ReactNode; 
 }
 
 export function IconButton({
+  id,
   icon,
   label,
+  context,
   onClick,
   active,
   disabled,
@@ -263,8 +330,11 @@ export function IconButton({
   ariaHaspopup,
   ariaControls,
 }: {
+  id?: string;
   icon: IconName;
   label: string;
+  // What the action applies to, where the same button repeats down a list.
+  context?: string;
   onClick?: (e: ReactMouseEvent) => void;
   active?: boolean;
   disabled?: boolean;
@@ -283,19 +353,19 @@ export function IconButton({
   const box = `${size + 14}px`;
   return (
     <button
+      id={id}
       type="button"
       title={label}
-      aria-label={label}
-      aria-pressed={active}
+      aria-label={context ? `${label}: ${context}` : label}
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHaspopup}
       aria-controls={ariaControls}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        onClick?.(e);
+        if (!disabled) onClick?.(e);
       }}
-      disabled={disabled}
+      aria-disabled={disabled || undefined}
       aria-busy={spinning || undefined}
       className={`fl-icon-btn${danger ? " fl-icon-btn--danger" : ""}${spinning ? " fl-icon-btn--spinning" : ""}`}
       style={{ color: color ?? (active ? palette.text : undefined), height: box, width: box }}

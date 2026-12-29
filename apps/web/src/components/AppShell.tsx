@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
 import type { Subscription } from "../api/types";
+import { announce } from "../lib/announce";
+import { appShortcut, isShortcutIgnoredFor, shortcutsEnabled } from "../lib/articleShortcuts";
+import { focusPageTitle, focusableElements, isFocusLost, PAGE_TITLE_ID, trapTab } from "../lib/focus";
 import { groupSubscriptionsByTag } from "../lib/grouping";
+import { usePageTitle } from "../lib/pageTitle";
 import { useAppData } from "./AppDataContext";
 import { Brand } from "./Brand";
+import { ShortcutHelpDialog } from "./ShortcutHelpDialog";
 import { Icon, IconButton, MenuItem, usePopover, type IconName } from "./ui";
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -60,7 +65,7 @@ export function AppShell({
   actions,
   children,
 }: {
-  title: ReactNode;
+  title: string;
   onBack?: () => void;
   actions?: ReactNode;
   children: ReactNode;
@@ -80,6 +85,21 @@ export function AppShell({
       ? undefined
       : navigationType === "POP" || location.pathname === "/articles" ? "pop" : "push",
   );
+
+  usePageTitle(title);
+  // The new screen starts at its title unless a field took the focus. A view
+  // that changes in place keeps the focus and says what it became.
+  const announcedTitle = useRef(title);
+  useEffect(() => {
+    if (location.key !== "default" && isFocusLost()) focusPageTitle();
+  }, []);
+  useEffect(() => {
+    if (announcedTitle.current !== title) announce(title);
+    announcedTitle.current = title;
+  }, [title]);
+
+  const [helpOpen, setHelpOpen] = useState(false);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
 
   // The mobile drawer lives on the history stack: opening pushes an entry with
   // `state.drawer`, so the browser/OS back gesture closes it, and closing via
@@ -128,29 +148,41 @@ export function AppShell({
       return;
     }
     const drawer = document.getElementById("filo-mobile-drawer");
-    const focusable = drawer?.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
-    focusable?.[0]?.focus();
+    focusableElements(drawer)[0]?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
         closeDrawer();
-        return;
-      }
-      if (event.key !== "Tab" || !focusable || focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
+      } else {
+        trapTab(event, drawer);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [drawerMounted, drawerShown]);
+
+  // The keys of every signed-in screen (SPEC/SHORTCUTS.md).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector("[role='dialog'][aria-modal='true']")) return;
+      if (isShortcutIgnoredFor(event.target as Element | null, event.key)) return;
+      const shortcut = appShortcut(event);
+      if (!shortcut) return;
+      if (shortcut.action === "back") {
+        if (!onBack) return;
+        event.preventDefault();
+        onBack();
+        return;
+      }
+      if (!shortcutsEnabled()) return;
+      event.preventDefault();
+      if (shortcut.action === "help") setHelpOpen(true);
+      else navigate(articleViewHref(shortcut.to, location.pathname, new URLSearchParams(location.search)));
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [location, navigate, onBack]);
 
   const lead = onBack ? (
     <IconButton icon="back" label={t("戻る")} onClick={onBack} />
@@ -169,7 +201,7 @@ export function AppShell({
     <header data-filo-page-header="true" className={`fl-page-header${lead ? " fl-page-header--with-lead" : ""}`}>
       {lead}
       <div className="fl-page-header-title" style={lead ? { marginLeft: "4px" } : undefined}>
-        <h1>{title}</h1>
+        <h1 id={PAGE_TITLE_ID} tabIndex={-1}>{title}</h1>
       </div>
       {actions ? <div className="fl-page-header-actions">{actions}</div> : null}
     </header>
@@ -178,6 +210,7 @@ export function AppShell({
   if (isDesktop) {
     return (
       <div style={{ minHeight: "100vh" }}>
+        <button type="button" className="fl-btn fl-btn--primary fl-skip-link" onClick={focusPageTitle}>{t("本文へ移動")}</button>
         <aside
           aria-label={t("サイドバー")}
           className="fl-sidebar"
@@ -205,6 +238,7 @@ export function AppShell({
           {header}
           {children}
         </div>
+        {helpOpen ? <ShortcutHelpDialog onClose={closeHelp} /> : null}
       </div>
     );
   }
@@ -236,6 +270,7 @@ export function AppShell({
         </div>
       ) : null}
       <div>{children}</div>
+      {helpOpen ? <ShortcutHelpDialog onClose={closeHelp} /> : null}
     </div>
   );
 }
@@ -300,8 +335,8 @@ function SidebarNav({ trailing }: { trailing?: ReactNode }) {
           <SidebarLink to="/articles?bookmarked=1" icon="bookmark" label={t("ブックマーク")} />
         </div>
 
-        <div>
-          <p className="fl-nav-section">{t("フィード")}</p>
+        <div role="group" aria-labelledby="filo-sidebar-feeds">
+          <h2 id="filo-sidebar-feeds" className="fl-nav-section">{t("フィード")}</h2>
           {groups.map((group) => {
             if (group.items.length === 0 && group.key === "untagged") return null;
             const unreadCount = group.items.reduce((total, subscription) => total + subscription.unreadCount, 0);
@@ -311,23 +346,27 @@ function SidebarNav({ trailing }: { trailing?: ReactNode }) {
             return (
               <div key={String(group.key)}>
                 <div className="fl-nav-group">
-                  <button
-                    type="button"
-                    className="fl-nav-disclosure"
-                    aria-label={`${label}: ${expanded ? t("折りたたむ") : t("展開")}`}
-                    title={`${label}: ${expanded ? t("折りたたむ") : t("展開")}`}
-                    aria-expanded={expanded}
-                    aria-controls={groupId}
-                    onClick={() => toggleExpand(group.key)}
-                  >
-                    <Icon name="chevronRight" size={16} />
-                  </button>
                   {group.tag !== undefined ? (
-                    <SidebarRowLink to={`/articles?tagId=${group.tag.id}`} label={label} count={unreadCount} />
+                    <>
+                      <button
+                        type="button"
+                        className="fl-nav-disclosure"
+                        aria-label={`${label}: ${expanded ? t("折りたたむ") : t("展開")}`}
+                        title={`${label}: ${expanded ? t("折りたたむ") : t("展開")}`}
+                        aria-expanded={expanded}
+                        aria-controls={groupId}
+                        onClick={() => toggleExpand(group.key)}
+                      >
+                        <Icon name="chevronRight" size={16} />
+                      </button>
+                      <SidebarRowLink to={`/articles?tagId=${group.tag.id}`} label={label} count={unreadCount} />
+                    </>
                   ) : (
+                    // It has no list of its own: the whole row expands.
                     <button type="button" className="fl-nav-row" style={{ color: "var(--fl-muted)" }} aria-expanded={expanded} aria-controls={groupId} onClick={() => toggleExpand(group.key)}>
+                      <span className="fl-nav-disclosure"><Icon name="chevronRight" size={16} /></span>
                       <span className="fl-nav-label">{label}</span>
-                      {unreadCount > 0 ? <span className="fl-nav-count">{unreadCount}</span> : null}
+                      <NavCount count={unreadCount} />
                     </button>
                   )}
                 </div>
@@ -369,8 +408,12 @@ function useIsActive(to: string): boolean {
 function useArticleViewHref(to: string): string {
   const location = useLocation();
   const [searchParams] = useSearchParams();
+  return articleViewHref(to, location.pathname, searchParams);
+}
+
+function articleViewHref(to: string, pathname: string, searchParams: URLSearchParams): string {
   const [path, query] = to.split("?");
-  if (path !== "/articles" || location.pathname !== "/articles") return to;
+  if (path !== "/articles" || pathname !== "/articles") return to;
   const next = new URLSearchParams(query ?? "");
   for (const key of ["read", "sort", "readOrder"]) {
     const value = searchParams.get(key);
@@ -380,6 +423,18 @@ function useArticleViewHref(to: string): string {
   return search ? `${path}?${search}` : path;
 }
 
+// The bare number is for the eye; a screen reader hears what it counts.
+function NavCount({ count = 0 }: { count?: number }) {
+  const { t } = useAppData();
+  if (count <= 0) return null;
+  return (
+    <span className="fl-nav-count">
+      <span aria-hidden="true">{count}</span>
+      <span className="fl-sr-only">{t("未読{count}件", { count })}</span>
+    </span>
+  );
+}
+
 function SidebarLink({ to, icon, label, count }: { to: string; icon: IconName; label: string; count?: number }) {
   const active = useIsActive(to);
   const href = useArticleViewHref(to);
@@ -387,7 +442,7 @@ function SidebarLink({ to, icon, label, count }: { to: string; icon: IconName; l
     <Link to={href} aria-current={active ? "page" : undefined} className="fl-nav-row">
       <span className="fl-nav-icon"><Icon name={icon} size={16} /></span>
       <span className="fl-nav-label">{label}</span>
-      {count ? <span className="fl-nav-count">{count}</span> : null}
+      <NavCount count={count} />
     </Link>
   );
 }
@@ -398,7 +453,7 @@ function SidebarRowLink({ to, label, count }: { to: string; label: string; count
   return (
     <Link to={href} aria-current={active ? "page" : undefined} className="fl-nav-row">
       <span className="fl-nav-label">{label}</span>
-      {count ? <span className="fl-nav-count">{count}</span> : null}
+      <NavCount count={count} />
     </Link>
   );
 }
@@ -420,8 +475,8 @@ function SubscriptionLink({ subscription }: { subscription: Subscription }) {
       data-stale={stale}
     >
       <span className="fl-nav-label">{title}</span>
-      {unhealthy ? <span className="fl-nav-alert" aria-label={t("更新異常")} /> : null}
-      {subscription.unreadCount > 0 ? <span className="fl-nav-count">{subscription.unreadCount}</span> : null}
+      {unhealthy ? <span className="fl-nav-alert" role="img" aria-label={t("更新異常")} /> : null}
+      <NavCount count={subscription.unreadCount} />
     </Link>
   );
 }

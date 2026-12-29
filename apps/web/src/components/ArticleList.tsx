@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { ApiClient } from "../api/client";
 import type { ArticleListFilters, ArticleListItem, ArticleUserState } from "../api/types";
+import { announce } from "../lib/announce";
+import { focusPageTitle, isFocusLost } from "../lib/focus";
 import { errorMessage } from "../lib/messages";
 import { appendArticlePage, articleRemainsInList, restoreArticleReadStates } from "../lib/articleReadState";
 import { articleItem, trackEvent } from "../lib/analytics";
@@ -9,15 +11,21 @@ import { useIsDesktop } from "./AppShell";
 import { useAppData } from "./AppDataContext";
 import { useTitleTranslation } from "./TitleTranslationContext";
 import { openExternalUrl, safeHttpUrl } from "../lib/url";
-import { ErrorBox, Icon, IconButton, Spinner, formatTimeCompact, palette } from "./ui";
+import { Button, ErrorBox, Icon, IconButton, Spinner, formatTime, formatTimeCompact, palette, useAnnouncement } from "./ui";
 
 type ArticleStateMutation =
   | { isRead: boolean }
   | { inReadingList: boolean }
   | { isBookmarked: boolean };
 
+function stateNotice(patch: ArticleStateMutation): string {
+  if ("isRead" in patch) return patch.isRead ? "既読にしました。" : "未読にしました。";
+  if ("inReadingList" in patch) return patch.inReadingList ? "リーディングリストに追加しました。" : "リーディングリストから削除しました。";
+  return patch.isBookmarked ? "ブックマークしました。" : "ブックマークを解除しました。";
+}
+
 export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
-  const { language, settings, adjustUnreadCounts } = useAppData();
+  const { language, settings, adjustUnreadCounts, t } = useAppData();
   const [articles, setArticles] = useState<ArticleListItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -161,6 +169,8 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
       const optimistic = { ...before, ...patch };
       applyState(optimistic);
       adjustCounts(before, optimistic);
+      // Opening marks read on its own; only an action the user took is spoken.
+      if (!keepInList) announce(t(stateNotice(patch)));
       try {
         const state = "isRead" in patch
           ? await api.setArticleRead(articleId, patch.isRead)
@@ -193,7 +203,7 @@ export function useArticleList(api: ApiClient, filters: ArticleListFilters) {
         pendingArticles.current.delete(articleId);
       }
     },
-    [api, articles, filtersKey, language, adjustUnreadCounts],
+    [api, articles, filtersKey, language, adjustUnreadCounts, t],
   );
 
   // Opening an article from the list marks it read when the user wants that.
@@ -306,7 +316,7 @@ export function ArticleRows({
       <div ref={sentinelRef} aria-hidden="true" />
       {loadingMore ? <Spinner /> : null}
       {loadMoreError ? <div style={{ padding: "16px var(--fl-page-gutter)" }}><ErrorBox message={loadMoreError} onRetry={onLoadMore} /></div> : null}
-      {nextCursor && !loadingMore && !loadMoreError ? <div className="fl-article-more"><button type="button" className="fl-btn fl-btn--secondary" onClick={onLoadMore}>{t("もっと読み込む")}</button></div> : null}
+      {nextCursor && !loadingMore && !loadMoreError ? <div className="fl-article-more"><Button onClick={onLoadMore}>{t("もっと読み込む")}</Button></div> : null}
     </>
   );
 }
@@ -331,7 +341,9 @@ function ArticleRow({
   const { enabled: translationEnabled, titleFor } = useTitleTranslation();
   const translatedTitle = titleFor(article.id);
   const isTranslated = translatedTitle != null;
-  const displayTitle = showOriginal || !isTranslated ? article.title : translatedTitle;
+  const showsOriginal = showOriginal || !isTranslated;
+  const displayTitle = showsOriginal ? article.title : translatedTitle;
+  const metaId = useId();
   const articleUrl = safeHttpUrl(article.canonicalUrl);
   const subscriptionId = article.subscriptionContext.subscriptionIds[0];
   const opened = () => {
@@ -344,20 +356,30 @@ function ArticleRow({
     openExternalUrl(articleUrl);
   };
 
+  // The weight and color say this to the eye. The article's own words are
+  // marked with their language, so they are read with the right voice.
+  const titleContent = (
+    <>
+      <span className="fl-sr-only">{isRead ? t("既読") : t("未読")}: </span>
+      <span lang={showsOriginal ? article.sourceLanguage ?? undefined : undefined}>{displayTitle}</span>
+    </>
+  );
   const titleEl = articleUrl ? (
     <a
       href={articleUrl}
       target="_blank"
       rel="noreferrer"
+      aria-describedby={metaId}
       onClick={opened}
       // A middle click opens the link in a background tab, which is still opening it.
       onAuxClick={(event) => { if (event.button === 1) opened(); }}
       className="fl-article-title"
     >
-      {displayTitle}
+      {titleContent}
     </a>
   ) : (
-    <span className="fl-article-title">{displayTitle}</span>
+    // Not a link, but J / K stop here too.
+    <span tabIndex={-1} className="fl-article-title">{titleContent}</span>
   );
 
   const feedContent = <span>{article.feed.title}</span>;
@@ -384,6 +406,7 @@ function ArticleRow({
         e.stopPropagation();
         setShowOriginal((v) => !v);
       }}
+      aria-label={showOriginal ? `${t("原文")}: ${t("翻訳を表示")}` : `${t("翻訳")}: ${t("原文を表示")}`}
       className="fl-translation-toggle"
     >
       {translationLabels}
@@ -406,13 +429,21 @@ function ArticleRow({
       {formatTimeCompact(articleDate, language)}
     </time>
   );
+  // What the row shows around the title, spoken after it.
+  const description = [
+    showFeed ? article.feed.title : null,
+    formatTime(articleDate, language),
+    inReadingList ? t("リーディングリスト") : null,
+    isBookmarked ? t("ブックマーク") : null,
+  ].filter(Boolean).join(", ");
+  const descriptionEl = <span id={metaId} hidden>{description}</span>;
 
   // Saved states stay visible as small marks; the full toggle set appears on
   // hover (desktop) or is always present (touch).
   const marks = isDesktop && (inReadingList || isBookmarked) ? (
     <span className="fl-article-marks">
-      {inReadingList ? <span title={t("リーディングリスト")} style={{ color: palette.accent }}><Icon name="playlist" size={14} /></span> : null}
-      {isBookmarked ? <span title={t("ブックマーク")} style={{ color: palette.star }}><Icon name="bookmark" size={14} filled /></span> : null}
+      {inReadingList ? <span role="img" aria-label={t("リーディングリスト")} title={t("リーディングリスト")} style={{ color: palette.accent }}><Icon name="playlist" size={14} /></span> : null}
+      {isBookmarked ? <span role="img" aria-label={t("ブックマーク")} title={t("ブックマーク")} style={{ color: palette.star }}><Icon name="bookmark" size={14} filled /></span> : null}
     </span>
   ) : null;
 
@@ -455,13 +486,14 @@ function ArticleRow({
         <div className="fl-article-main">
           {translationSlot}
           {titleEl}
-          {article.previewText ? <span className="fl-article-preview">{article.previewText}</span> : null}
+          {article.previewText ? <span lang={article.sourceLanguage ?? undefined} className="fl-article-preview">{article.previewText}</span> : null}
         </div>
         <div className="fl-article-meta">
           {marks}
           {dateEl}
         </div>
         {actions}
+        {descriptionEl}
       </li>
     );
   }
@@ -482,19 +514,27 @@ function ArticleRow({
         {actions}
       </div>
       {titleEl}
+      {descriptionEl}
     </li>
   );
 }
 
 export function NewArticlesNotice({ visible, disabled, onLoad }: { visible: boolean; disabled?: boolean; onLoad: () => void }) {
   const { t } = useAppData();
+  useAnnouncement(visible ? t("新着記事があります") : null);
+  // The button goes away once the articles are in; reading goes on at the top.
+  const hadFocus = useRef(false);
+  useEffect(() => {
+    if (visible || !hadFocus.current) return;
+    hadFocus.current = false;
+    if (isFocusLost()) focusPageTitle();
+  }, [visible]);
   if (!visible) return null;
   return (
-    <div className="fl-new-articles" role="status" aria-live="polite">
-      <button type="button" className="fl-btn fl-btn--primary" disabled={disabled} onClick={onLoad}>
-        <Icon name="refresh" size={16} />
+    <div className="fl-new-articles" onFocus={() => { hadFocus.current = true; }} onBlur={() => { hadFocus.current = false; }}>
+      <Button kind="primary" icon="refresh" disabled={disabled} onClick={onLoad}>
         {t("新着記事があります")}
-      </button>
+      </Button>
     </div>
   );
 }
