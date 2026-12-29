@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "path";
-import { existsSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "fs";
 import { browserTarget, manifestFor, outDir, type BrowserTarget } from "./vite.target";
 
 // The Web bridge content script runs only on the Filo Web origin, so the
@@ -18,6 +18,25 @@ function filoManifest(webOrigin: string, target: BrowserTarget): Plugin {
         script.matches = script.matches.map((pattern) => pattern === "http://localhost:5173/*" ? `${webOrigin}/*` : pattern);
       }
       writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    },
+  };
+}
+
+// The licenses of the packages and icons that the extension ships, as a file in it.
+function licensesFile(): Plugin {
+  return {
+    name: "filo-licenses",
+    generateBundle() {
+      const packages = ["@mozilla/readability", "react", "react-dom", "scheduler"].map((name) => {
+        const directory = resolve(__dirname, "node_modules", name);
+        const file = readdirSync(directory).find((entry) => /^licen[cs]e/i.test(entry));
+        if (!file) throw new Error(`${name} has no license file.`);
+        return { name, text: readFileSync(resolve(directory, file), "utf8") };
+      });
+      const assets: { id: string; name: string; text: string }[] = JSON.parse(readFileSync(resolve(__dirname, "../../shared/licenses/manual-licenses.json"), "utf8"));
+      const icons = assets.filter(({ id }) => id === "lucide");
+      const source = [...packages, ...icons].map(({ name, text }) => `${name}\n\n${text.trim()}\n`).join(`\n${"-".repeat(72)}\n\n`);
+      this.emitFile({ type: "asset", fileName: "licenses.txt", source });
     },
   };
 }
@@ -50,7 +69,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: "./",
-    plugins: [react(), filoManifest(webOrigin, target)],
+    plugins: [react(), filoManifest(webOrigin, target), licensesFile()],
     define: {
       global: "globalThis",
     },
