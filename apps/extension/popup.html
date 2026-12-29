@@ -9,8 +9,9 @@
       --fl-surface: #ffffff;
       --fl-text: #1d1d1f;
       --fl-border: #d4d4d8;
+      --fl-control: #8a8a92;
       --fl-muted-border: #e7e7ea;
-      --fl-muted: #6e6e76;
+      --fl-muted: #68686f;
       --fl-danger: #b3261e;
       --fl-danger-bg: #fdecea;
       --fl-accent: #1a56db;
@@ -30,6 +31,7 @@
       --fl-surface: #1f2227;
       --fl-text: #e6e6e8;
       --fl-border: #41454d;
+      --fl-control: #70767f;
       --fl-muted-border: #2c2f35;
       --fl-muted: #9aa0a8;
       --fl-danger: #ef7b74;
@@ -46,6 +48,7 @@
         --fl-surface: #1f2227;
         --fl-text: #e6e6e8;
         --fl-border: #41454d;
+        --fl-control: #70767f;
         --fl-muted-border: #2c2f35;
         --fl-muted: #9aa0a8;
         --fl-danger: #ef7b74;
@@ -72,7 +75,10 @@
     }
     button, select, input { color: inherit; font: inherit; }
     button { background: none; border: 0; cursor: pointer; }
-    button:disabled { cursor: default; opacity: .45; }
+    button:disabled, button[aria-disabled="true"] { cursor: default; opacity: .45; }
+    :focus-visible { outline: 2px solid var(--fl-accent); outline-offset: 2px; }
+    h2:focus { outline: none; }
+    .fl-sr-only { clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 
     .empty-view { color: var(--fl-muted); padding: 48px 24px; text-align: center; }
     .section-label { color: var(--fl-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; margin-bottom: 6px; }
@@ -128,13 +134,14 @@
       justify-content: center;
       width: 32px;
     }
-    .icon-button:hover:not(:disabled) { background: var(--fl-hover); color: var(--fl-danger); }
+    .icon-button:hover:not(:disabled) { background: var(--fl-hover); color: var(--fl-text); }
+    .icon-button-danger:hover:not(:disabled) { color: var(--fl-danger); }
 
     .auth-panel { border-bottom: 1px solid var(--fl-muted-border); display: grid; gap: 8px; padding: 14px var(--fl-gutter); }
     .auth-panel .section-label { margin: 0; }
     .auth-panel input {
       background: var(--fl-surface);
-      border: 1px solid var(--fl-border);
+      border: 1px solid var(--fl-control);
       border-radius: var(--fl-radius);
       height: var(--fl-control-h);
       padding: 0 10px;
@@ -172,7 +179,7 @@
     .setting span { color: var(--fl-muted); font-size: 11px; font-weight: 600; }
     .setting select {
       background: var(--fl-surface);
-      border: 1px solid var(--fl-border);
+      border: 1px solid var(--fl-control);
       border-radius: var(--fl-radius-sm);
       height: var(--fl-control-h-sm);
       min-width: 0;
@@ -183,6 +190,8 @@
     .shortcuts { border-bottom: 1px solid var(--fl-muted-border); padding: 12px var(--fl-gutter); }
     .shortcuts ul { display: grid; gap: 2px; list-style: none; }
     .shortcuts li { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre; }
+
+    .shortcuts-toggle { align-items: center; display: flex; font-size: 12px; gap: 8px; margin-top: 8px; min-height: 24px; }
 
     .list-heading { padding: 12px var(--fl-gutter) 0; }
     .reading-list > .message { padding: 8px var(--fl-gutter) 16px; }
@@ -199,6 +208,8 @@
     .list-row-current { background: var(--fl-accent-soft); }
     .list-row-current::before { background: var(--fl-accent); bottom: 0; content: ""; left: 0; position: absolute; top: 0; width: 3px; }
     .list-row-main { display: grid; flex: 1; gap: 2px; min-width: 0; padding: 10px 0; text-align: left; }
+    /* The list clips what sticks out of it. */
+    .list-row-main:focus-visible, .list .icon-button:focus-visible { outline-offset: -2px; }
     .list-row-title {
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
@@ -207,6 +218,14 @@
     }
     .list-row-current .list-row-title { font-weight: 600; }
     .list-row-meta { color: var(--fl-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    @media (prefers-contrast: more) {
+      :root:root:root { --fl-muted-border: var(--fl-muted); --fl-control: var(--fl-text); }
+    }
+    @media (forced-colors: active) {
+      .list-row-current { outline: 1px solid Highlight; outline-offset: -1px; }
+      button:disabled, button[aria-disabled="true"] { color: GrayText; opacity: 1; }
+    }
   </style>
 </head>
 <body>

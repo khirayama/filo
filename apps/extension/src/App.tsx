@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { refreshToken, SIGNED_IN_KEY, signIn, signOut, signUp } from "./auth";
 import { api } from "./api";
 import { webAppPath } from "./config";
 import { trackEvent } from "./analytics";
 import { Icon } from "./icons";
 import { speech, type Voice } from "./speech";
-import { isShortcutIgnoredFor } from "../../web/src/lib/articleShortcuts";
+import { announce } from "../../web/src/lib/announce";
+import { isShortcutIgnoredFor, setShortcutsEnabled, shortcutsEnabled, subscribeShortcutsEnabled } from "../../web/src/lib/articleShortcuts";
 import { LANGUAGE_NAMES, normalizeLanguage, SUPPORTED_LANGUAGES, translate, type SupportedLanguage } from "../../web/src/lib/messages";
 import { applyTheme } from "../../web/src/lib/theme";
 import {
@@ -112,6 +113,9 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const singleKeyShortcuts = useSyncExternalStore(subscribeShortcutsEnabled, shortcutsEnabled);
+  const authButton = useRef<HTMLButtonElement>(null);
+  const listHeading = useRef<HTMLHeadingElement>(null);
 
   const fail = useCallback((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)), []);
 
@@ -252,6 +256,13 @@ export function App() {
     try {
       await api.removeFromReadingList(articleId);
       trackEvent("remove_from_reading_list", { article_id: articleId });
+      announce(t("リーディングリストから削除しました。"));
+      // The row goes away with the focused button; its neighbor takes over.
+      if (document.activeElement?.id === `remove-${articleId}`) {
+        const index = items.findIndex((item) => item.articleId === articleId);
+        const neighbor = items[index + 1] ?? items[index - 1];
+        (neighbor ? document.getElementById(`remove-${neighbor.articleId}`) : listHeading.current)?.focus();
+      }
       setItems((current) => current.filter((item) => item.articleId !== articleId));
     } catch (cause) {
       fail(cause);
@@ -273,7 +284,13 @@ export function App() {
     run({ type: "setSettings", settings: patch });
   };
 
+  const closeAuth = () => {
+    setAuthOpen(false);
+    authButton.current?.focus();
+  };
+
   const submitAuth = async () => {
+    if (authBusy) return;
     setAuthBusy(true);
     setAuthError(null);
     try {
@@ -292,12 +309,14 @@ export function App() {
       if (isShortcutIgnoredFor(event.target as Element | null, event.key)) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const key = event.key.toLowerCase();
+      if (key !== "escape" && !singleKeyShortcuts) return;
       if (event.key === "?") {
         event.preventDefault();
         setShowShortcuts((open) => !open);
       } else if (key === "escape") {
         event.preventDefault();
         if (showShortcuts) setShowShortcuts(false);
+        else if (authOpen && !isSignedIn) closeAuth();
         else window.close();
       } else if (event.repeat) {
         return;
@@ -331,8 +350,12 @@ export function App() {
       ? t("翻訳を利用できないため原文で読み上げています。")
       : null;
   const shownError = error ?? reader.error;
+  const spokenStatus = notice ?? (playingHere ? playbackStatus : null);
+  useEffect(() => {
+    if (spokenStatus) announce(spokenStatus);
+  }, [spokenStatus]);
 
-  if (!authChecked) return <main className="empty-view">{t("サインイン状態を確認しています…")}</main>;
+  if (!authChecked) return <main className="empty-view" role="status">{t("サインイン状態を確認しています…")}</main>;
 
   return (
     <main className="popup">
@@ -340,6 +363,16 @@ export function App() {
         <img className="brand-mark" src="/logo.svg" alt="" aria-hidden="true" width="22" height="22" />
         <span className="brand-name">Filo</span>
         <span className="header-spacer" />
+        <button
+          className="icon-button"
+          aria-label={t("キーボードショートカット")}
+          title={t("キーボードショートカット")}
+          aria-expanded={showShortcuts}
+          aria-controls="shortcuts"
+          onClick={() => setShowShortcuts((open) => !open)}
+        >
+          <span aria-hidden="true">?</span>
+        </button>
         {isSignedIn ? (
           <>
             <button className="text-button" onClick={() => void chrome.tabs.create({ url: webAppPath("/articles?readingList=1") })}>
@@ -348,19 +381,31 @@ export function App() {
             <button className="text-button" onClick={() => void signOut()}>{t("サインアウト")}</button>
           </>
         ) : (
-          <button className="text-button" onClick={() => { setAuthError(null); setAuthOpen((open) => !open); }}>
+          <button ref={authButton} className="text-button" aria-expanded={authOpen} aria-controls="auth-panel" onClick={() => { setAuthError(null); setAuthOpen((open) => !open); }}>
             {authOpen ? t("閉じる") : t("サインイン")}
           </button>
         )}
       </header>
 
       {!isSignedIn && authOpen ? (
-        <form className="auth-panel" onSubmit={(event) => { event.preventDefault(); void submitAuth(); }}>
-          <p className="section-label">{authMode === "sign-in" ? t("サインイン") : t("アカウント作成")}</p>
-          <input aria-label={t("メールアドレス")} type="email" required autoComplete="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder={t("メールアドレス")} />
+        <form
+          id="auth-panel"
+          className="auth-panel"
+          aria-labelledby="auth-title"
+          onSubmit={(event) => { event.preventDefault(); void submitAuth(); }}
+          onKeyDown={(event) => {
+            // Otherwise the browser closes the whole popup.
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeAuth();
+          }}
+        >
+          <h2 id="auth-title" className="section-label">{authMode === "sign-in" ? t("サインイン") : t("アカウント作成")}</h2>
+          <input autoFocus aria-label={t("メールアドレス")} type="email" required autoComplete="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder={t("メールアドレス")} />
           <input aria-label={t("パスワード")} type="password" required minLength={8} autoComplete={authMode === "sign-in" ? "current-password" : "new-password"} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder={t("8文字以上のパスワード")} />
-          <button className="button button-primary" disabled={authBusy} type="submit">{authBusy ? t("処理中…") : authMode === "sign-in" ? t("サインイン") : t("登録")}</button>
-          {authError ? <p className="message message-error">{t(authError)}</p> : null}
+          <button className="button button-primary" aria-disabled={authBusy || undefined} type="submit">{authBusy ? t("処理中…") : authMode === "sign-in" ? t("サインイン") : t("登録")}</button>
+          {authError ? <p role="alert" className="message message-error">{t(authError)}</p> : null}
           <button className="text-button auth-switch" type="button" onClick={() => { setAuthError(null); setAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in"); }}>
             {authMode === "sign-in" ? t("アカウントを作成") : t("サインインへ戻る")}
           </button>
@@ -395,13 +440,13 @@ export function App() {
           <button className="button button-small" disabled={!activeTab || !hasSelection} onClick={readSelection}>
             <Icon name="play" size={14} />{t("選択範囲を読み上げ")}
           </button>
-          <button className="button button-small" disabled={!activeTab || adding} onClick={() => void addCurrentPage()}>
+          <button className="button button-small" disabled={!activeTab} aria-disabled={adding || undefined} onClick={() => void addCurrentPage()}>
             <Icon name="queueAdd" size={14} />{t("リストに追加")}
           </button>
         </div>
         {playingHere && playbackStatus ? <p className="message">{playbackStatus}</p> : null}
         {notice ? <p className="message">{notice}</p> : null}
-        {shownError ? <p className="message message-error">{t(shownError)}</p> : null}
+        {shownError ? <p role="alert" className="message message-error">{t(shownError)}</p> : null}
 
         <div className="settings-row">
           <label className="setting setting-voice">
@@ -427,15 +472,19 @@ export function App() {
       </section>
 
       {showShortcuts ? (
-        <section className="shortcuts" aria-label={t("キーボードショートカット")}>
-          <p className="section-label">{t("キーボードショートカット")}</p>
+        <section id="shortcuts" className="shortcuts" aria-labelledby="shortcuts-title">
+          <h2 id="shortcuts-title" className="section-label">{t("キーボードショートカット")}</h2>
           <ul>{SHORTCUTS.map((line) => <li key={line}>{t(line)}</li>)}</ul>
+          <label className="shortcuts-toggle">
+            <input type="checkbox" checked={singleKeyShortcuts} onChange={(event) => setShortcutsEnabled(event.target.checked)} />
+            {t("文字キーのショートカットを使う")}
+          </label>
         </section>
       ) : null}
 
       {isSignedIn ? (
-        <section className="reading-list" aria-label={t("リーディングリスト")}>
-          <p className="section-label list-heading">{t("リーディングリスト")}</p>
+        <section className="reading-list" aria-labelledby="reading-list-title">
+          <h2 id="reading-list-title" ref={listHeading} tabIndex={-1} className="section-label list-heading">{t("リーディングリスト")}</h2>
           {listError ? <div role="alert"><p className="message message-error">{t(listError)}</p><button className="button button-small" onClick={() => void loadReadingList()}>{t("再試行")}</button></div> : null}
           {listLoading && items.length === 0 ? (
             <p className="message">{t("リーディングリストを読み込んでいます…")}</p>
@@ -447,11 +496,11 @@ export function App() {
                 const current = item.articleId === currentArticleId;
                 return (
                   <li className={`list-row${current ? " list-row-current" : ""}`} key={item.articleId}>
-                    <button className="list-row-main" onClick={() => selectItem(item.articleId)}>
+                    <button className="list-row-main" aria-current={current || undefined} onClick={() => selectItem(item.articleId)}>
                       <span className="list-row-title">{item.title}</span>
                       <span className="list-row-meta">{t(item.isRead ? "既読" : "未読")}{item.feedTitle ? ` · ${item.feedTitle}` : ""}</span>
                     </button>
-                    <button className="icon-button" aria-label={t("リーディングリストから削除")} title={t("リーディングリストから削除")} onClick={() => void removeItem(item.articleId)}>
+                    <button id={`remove-${item.articleId}`} className="icon-button icon-button-danger" aria-label={`${t("リーディングリストから削除")}: ${item.title}`} title={t("リーディングリストから削除")} onClick={() => void removeItem(item.articleId)}>
                       <Icon name="trash" size={16} />
                     </button>
                   </li>
