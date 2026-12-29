@@ -15,7 +15,7 @@ import { SubscriptionsPage } from "./screens/SubscriptionsPage";
 import { TagsPage } from "./screens/TagsPage";
 import { trackPageView } from "./lib/analytics";
 import { authClient } from "./auth-client";
-import { AuthPage, ForgotPasswordPage, ResetPasswordPage } from "./screens/AuthPage";
+import { AuthPage, EmailChangedPage, ForgotPasswordPage, ResetPasswordPage } from "./screens/AuthPage";
 import { Brand } from "./components/Brand";
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -144,6 +144,14 @@ export function App() {
           element={
             <AuthLayout>
               <ForgotPasswordPage />
+            </AuthLayout>
+          }
+        />
+        <Route
+          path="/email-changed"
+          element={
+            <AuthLayout>
+              <EmailChangedPage />
             </AuthLayout>
           }
         />

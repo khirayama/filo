@@ -51,6 +51,7 @@ const PRIVATE_PAGE_PREFIXES = [
   "/sign-up",
   "/forgot-password",
   "/reset-password",
+  "/email-changed",
   "/sign-out",
   "/settings/account-deletion",
 ];

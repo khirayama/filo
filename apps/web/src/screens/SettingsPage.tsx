@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../api/useApi";
-import type { CreatedApiToken, OpmlImportJob, Settings } from "../api/types";
+import type { CreatedApiToken, DeletionAccepted, OpmlImportJob, Settings } from "../api/types";
+import { authClient } from "../auth-client";
+import { AccountDeletionDialog, EmailChangeDialog, PasswordChangeDialog } from "../components/AccountDialogs";
 import { ApiTokens } from "../components/ApiTokens";
 import { AppShell } from "../components/AppShell";
 import { useAppData } from "../components/AppDataContext";
-import { useDialogs } from "../components/Dialogs";
 import { useTitleTranslation } from "../components/TitleTranslationContext";
 import {
   Badge,
@@ -24,7 +25,9 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const { settings, loading, error: loadError, refresh, setSettings, language, t } = useAppData();
   const { supported: translationSupported, setShowSetup } = useTitleTranslation();
-  const { confirm } = useDialogs();
+  const { data: session } = authClient.useSession();
+  const [dialog, setDialog] = useState<"email" | "password" | "delete" | null>(null);
+  const closeDialog = useCallback(() => setDialog(null), []);
   const [error, setError] = useState<string | null>(null);
   const [importJob, setImportJob] = useState<OpmlImportJob | null>(null);
   const [createdToken, setCreatedToken] = useState<CreatedApiToken | null>(null);
@@ -108,25 +111,13 @@ export function SettingsPage() {
     }
   };
 
-  const deleteAccount = async () => {
-    const confirmed = await confirm({
-      title: t("アカウントを削除しますか？"),
-      message: t("この操作は取り消せません。"),
-      confirmLabel: t("削除する"),
-      danger: true,
-    });
-    if (!confirmed) return;
+  const accountDeletionAccepted = (accepted: DeletionAccepted) => {
     try {
-      const accepted = await api.deleteAccount();
-      try {
-        sessionStorage.setItem("filo:deletionToken", accepted.deletionToken);
-      } catch {
-        // The status page falls back to the session while it lasts.
-      }
-      navigate("/settings/account-deletion");
-    } catch (e) {
-      setError(errorMessage(e, language));
+      sessionStorage.setItem("filo:deletionToken", accepted.deletionToken);
+    } catch {
+      // The status page falls back to the session while it lasts.
     }
+    navigate("/settings/account-deletion");
   };
 
   return (
@@ -138,7 +129,19 @@ export function SettingsPage() {
             <Spinner />
           ) : (
             <>
-              <SettingSection title={t("表示設定")}>
+              <SettingSection title={t("アカウント")}>
+                <SettingRow label={t("メールアドレス")}>
+                  <span className="fl-card-row-value">{session?.user.email}</span>
+                </SettingRow>
+                <div className="fl-card-row" style={{ justifyContent: "flex-start" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                    <Button onClick={() => setDialog("email")}>{t("メールアドレスを変更")}</Button>
+                    <Button onClick={() => setDialog("password")}>{t("パスワードを変更")}</Button>
+                  </div>
+                </div>
+              </SettingSection>
+
+              <SettingSection title={t("表示")}>
                 <SettingRow label={t("テーマ")} htmlFor="setting-theme">
                   <select
                     id="setting-theme"
@@ -261,18 +264,15 @@ export function SettingsPage() {
                 <ApiTokens created={createdToken} onCreatedChange={setCreatedToken} />
               </SettingSection>
 
-              <SettingSection title={t("セッション")}>
+              <SettingSection title={t("アカウント操作")}>
                 <div className="fl-card-row" style={{ justifyContent: "flex-start" }}>
                   <Button onClick={() => navigate("/sign-out")}>{t("サインアウト")}</Button>
                 </div>
-              </SettingSection>
-
-              <SettingSection title={t("危険な操作")} danger>
                 <div className="fl-card-row fl-card-row--stack">
                   <p style={{ color: palette.muted, fontSize: "13px", lineHeight: 1.6, margin: 0 }}>
                     {t("アカウントを削除すると購読・タグ・記事の状態がすべて削除され、再ログインしても復元されません。")}
                   </p>
-                  <Button kind="danger" onClick={() => void deleteAccount()}>
+                  <Button kind="danger" onClick={() => setDialog("delete")}>
                     {t("アカウント削除")}
                   </Button>
                 </div>
@@ -281,19 +281,20 @@ export function SettingsPage() {
           )}
         </div>
       </main>
+      {dialog === "email" ? <EmailChangeDialog onClose={closeDialog} /> : null}
+      {dialog === "password" ? <PasswordChangeDialog onClose={closeDialog} /> : null}
+      {dialog === "delete" ? <AccountDeletionDialog onAccepted={accountDeletionAccepted} onClose={closeDialog} /> : null}
     </AppShell>
   );
 }
 
 const selectStyle = { minWidth: "200px" } as const;
 
-function SettingSection({ title, danger, children }: { title: string; danger?: boolean; children: React.ReactNode }) {
+function SettingSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="fl-section-title" style={danger ? { color: palette.danger } : undefined}>{title}</h2>
-      <div className="fl-card" style={danger ? { borderColor: "color-mix(in srgb, var(--fl-danger) 35%, transparent)" } : undefined}>
-        {children}
-      </div>
+      <h2 className="fl-section-title">{title}</h2>
+      <div className="fl-card">{children}</div>
     </section>
   );
 }

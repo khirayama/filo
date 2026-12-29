@@ -192,3 +192,22 @@ export function ResetPasswordPage() {
     </form>
   );
 }
+
+// Where the link in the email change confirmation leads, signed in or not.
+export function EmailChangedPage() {
+  const failed = new URLSearchParams(window.location.search).has("error");
+  const { t } = useAppData();
+  return (
+    <section className="auth-form auth-form-status">
+      <div className="auth-heading">
+        <h1>{failed ? t("メールアドレスを変更できませんでした") : t("メールアドレスを変更しました")}</h1>
+      </div>
+      <p className="auth-status" role="status">
+        {failed
+          ? t("リンクが無効か、有効期限が切れています。設定からもう一度お試しください。")
+          : t("次回から新しいメールアドレスでサインインしてください。")}
+      </p>
+      <a className="auth-secondary-link" href="/">{t("Filo を開く")}</a>
+    </section>
+  );
+}

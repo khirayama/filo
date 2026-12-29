@@ -789,6 +789,12 @@ button.fl-nav-row {
   line-height: 1.5;
 }
 
+.fl-card-row-value {
+  color: var(--fl-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
 .fl-card-row--column {
   align-items: stretch;
   flex-direction: column;
@@ -1043,6 +1049,16 @@ button.fl-nav-row {
   font-size: 14px;
   line-height: 1.6;
   margin: 0;
+}
+
+.fl-dialog-fields {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+}
+
+.fl-dialog-fields .fl-input {
+  width: 100%;
 }
 
 .fl-dialog-actions {

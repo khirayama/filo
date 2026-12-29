@@ -313,7 +313,14 @@ export function createApiClient(cacheScope = "default") {
       await send("DELETE", `/api/v1/api-tokens/${id}`);
     },
 
-    deleteAccount: async () => (await send<DeletionAccepted>("DELETE", "/api/v1/account")).data,
+    changeEmail: async (newEmail: string, password: string) => {
+      await request<void>("POST", "/api/v1/account/email", { newEmail, password });
+    },
+    changePassword: async (currentPassword: string, newPassword: string) => {
+      await request<void>("POST", "/api/v1/account/password", { currentPassword, newPassword });
+    },
+    deleteAccount: async (password: string) =>
+      (await send<DeletionAccepted>("POST", "/api/v1/account/delete", { password })).data,
     getDeletionStatus: async (deletionToken?: string) => {
       const path = deletionToken
         ? `/api/v1/account/deletion-status?deletionToken=${encodeURIComponent(deletionToken)}`
