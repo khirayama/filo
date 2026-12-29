@@ -444,14 +444,8 @@ struct TitleTranslationSetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(localized: "翻訳の準備")
-                    .filoFont(16, .bold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                FiloIconButton(.close, label: "閉じる") { dismiss() }
-                    .padding(.trailing, -8)
-            }
-            .padding(.bottom, 8)
+            FiloSheetHeader(title: "翻訳の準備") { dismiss() }
+                .padding(.bottom, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(localized: "タイトルの翻訳は端末の中で行います。はじめに、翻訳したい言語をダウンロードしてください。ダウンロードは Wi-Fi 接続時をおすすめします。")
@@ -476,6 +470,7 @@ struct TitleTranslationSetupView: View {
         .padding(20)
         .presentationDetents([.medium, .large])
         .presentationBackground(FiloPalette.surface)
+        .announces(store.lastError)
         .task { await store.refreshLanguages() }
     }
 
@@ -518,6 +513,7 @@ struct TitleTranslationSetupView: View {
                     .foregroundStyle(FiloPalette.muted)
             case .downloadable:
                 FiloButton("ダウンロード", small: true) { store.prepare(source: language.code) }
+                    .accessibilityLabel("\(L10n.string("ダウンロード")): \(language.displayName)")
                     // 翻訳バッチが走っている間はセッションを取り合うので押させない
                     .disabled(store.isPreparing || store.isTranslating)
             case .unsupported:

@@ -21,7 +21,7 @@ struct ApiTokensSection: View {
                 FiloCardRow(hint: "AIツールなどの外部プログラムから、MCPで購読・記事・リーディングリストを読み書きするためのトークンです。", stacked: true) {
                     HStack(spacing: 8) {
                         FiloTextField(placeholder: "例: Claude Code", text: $name) { Task { await create() } }
-                            .accessibilityLabel(Text(localized: "トークンの名前"))
+                            .environment(\.filoFieldLabel, "トークンの名前")
                             .onChange(of: name) { _, value in
                                 if value.count > Self.maxNameLength { name = String(value.prefix(Self.maxNameLength)) }
                             }
@@ -71,6 +71,7 @@ struct ApiTokensSection: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             FiloButton("削除", small: true) { deleting = token }
+                .accessibilityLabel("\(L10n.string("削除")): \(displayName(token))")
         }
     }
 
@@ -145,6 +146,7 @@ private struct CreatedApiTokenRow: View {
                     .id(example.name)
             }
         }
+        .announces(L10n.string("このトークンは今だけ表示されます。コピーして安全な場所に保管してください。"))
     }
 }
 
@@ -163,6 +165,7 @@ private struct CopyableText: View {
                     UIPasteboard.general.string = value
                     isCopied = true
                 }
+                .accessibilityLabel("\(L10n.string(isCopied ? "コピーしました" : "コピー")): \(L10n.string(label))")
             }
             Text(verbatim: value)
                 .filoFont(12)
@@ -174,6 +177,7 @@ private struct CopyableText: View {
                 .padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: FiloMetrics.radius).fill(FiloPalette.hover))
         }
+        .announces(isCopied ? L10n.string("コピーしました") : nil)
         .task(id: isCopied) {
             guard isCopied else { return }
             try? await Task.sleep(for: .seconds(2))

@@ -36,15 +36,17 @@ enum FiloPalette {
     static let surface = Color(light: Color(hex: 0xFFFFFF), dark: Color(hex: 0x1F2227))
     static let text = Color(light: Color(hex: 0x1D1D1F), dark: Color(hex: 0xE6E6E8))
     static let border = Color(light: Color(hex: 0xD4D4D8), dark: Color(hex: 0x41454D))
+    // The edge of a field: 3:1 against the page (WCAG 1.4.11).
+    static let control = Color(light: Color(hex: 0x8A8A92), dark: Color(hex: 0x70767F))
     static let mutedBorder = Color(light: Color(hex: 0xE7E7EA), dark: Color(hex: 0x2C2F35))
-    static let muted = Color(light: Color(hex: 0x6E6E76), dark: Color(hex: 0x9AA0A8))
+    static let muted = Color(light: Color(hex: 0x68686F), dark: Color(hex: 0x9AA0A8))
     static let danger = Color(light: Color(hex: 0xB3261E), dark: Color(hex: 0xEF7B74))
     static let dangerBackground = Color(light: Color(hex: 0xFDECEA), dark: Color(hex: 0x3A1F1E))
     static let accent = Color(light: Color(hex: 0x1A56DB), dark: Color(hex: 0x6A9BFF))
     static let onAccent = Color(light: Color(hex: 0xFFFFFF), dark: Color(hex: 0x10233F))
     static let primary = Color(light: Color(hex: 0x1A56DB), dark: Color(hex: 0x3569D6))
     static let onPrimary = Color(hex: 0xFFFFFF)
-    static let star = Color(light: Color(hex: 0xD99400), dark: Color(hex: 0xFFC94D))
+    static let star = Color(light: Color(hex: 0xB57700), dark: Color(hex: 0xFFC94D))
     static let ok = Color(light: Color(hex: 0x2F6A3D), dark: Color(hex: 0x6BCB8A))
     static let okBackground = Color(light: Color(hex: 0xE3F6E8), dark: Color(hex: 0x1C3324))
     static let warn = Color(light: Color(hex: 0x8A5D00), dark: Color(hex: 0xE3B341))
@@ -138,9 +140,9 @@ struct FiloIconButton: View {
     var color: Color?
     var filled = false
     var danger = false
+    // What the action applies to, where the same button repeats down a list.
+    var context: String?
     let action: () -> Void
-
-    @Environment(\.isEnabled) private var isEnabled
 
     init(
         _ icon: FiloIconName,
@@ -149,10 +151,12 @@ struct FiloIconButton: View {
         color: Color? = nil,
         filled: Bool = false,
         danger: Bool = false,
+        context: String? = nil,
         action: @escaping () -> Void,
     ) {
         self.icon = icon
         self.label = label
+        self.context = context
         self.size = size
         self.color = color
         self.filled = filled
@@ -165,7 +169,7 @@ struct FiloIconButton: View {
             FiloIcon(icon, size: size, filled: filled)
         }
         .buttonStyle(FiloIconButtonStyle(color: color, danger: danger))
-        .accessibilityLabel(Text(localized: label))
+        .accessibilityLabel(context.map { Text(verbatim: "\(L10n.string(label)): \($0)") } ?? Text(localized: label))
     }
 }
 
@@ -327,7 +331,7 @@ private struct FiloButtonBody: View {
     private var borderColor: Color {
         switch kind {
         case .secondary: return FiloPalette.border
-        case .danger: return FiloPalette.danger.opacity(0.45)
+        case .danger: return FiloPalette.danger
         case .primary, .ghost: return .clear
         }
     }
@@ -349,7 +353,7 @@ struct FiloChip: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: FiloMetrics.controlHeightSmall)
                 .background(Capsule().fill(isOn ? FiloPalette.accentSoft : .clear))
-                .overlay(Capsule().strokeBorder(isOn ? FiloPalette.accent.opacity(0.45) : FiloPalette.border, lineWidth: 1))
+                .overlay(Capsule().strokeBorder(isOn ? FiloPalette.accent : FiloPalette.border, lineWidth: 1))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -471,6 +475,7 @@ struct FiloErrorBox: View {
         .padding(.trailing, 12)
         .background(RoundedRectangle(cornerRadius: FiloMetrics.radius).fill(FiloPalette.dangerBackground))
         .accessibilityElement(children: .contain)
+        .announces(message)
     }
 }
 
@@ -522,13 +527,36 @@ struct FiloToast: View {
             .padding(.bottom, 24)
             .allowsHitTesting(false)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
-            // A notice outside the focused element is silent unless it is announced.
-            .onAppear { AccessibilityNotification.Announcement(message).post() }
-            .onChange(of: message) { AccessibilityNotification.Announcement(message).post() }
+            .announces(message)
     }
 }
 
 // MARK: - Surfaces
+
+// The title of a sheet, with the button that closes it. Escape does the same.
+struct FiloSheetHeader: View {
+    let title: String
+    let onClose: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack {
+            Text(localized: title)
+                .filoFont(16, .bold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                // Keys go to where the focus is, and opening a sheet leaves it
+                // on the page behind.
+                .focusable()
+                .focused($isFocused)
+                .focusEffectDisabled()
+                .onAppear { isFocused = true }
+            FiloIconButton(.close, label: "閉じる", action: onClose)
+                .keyboardShortcut(.cancelAction)
+                .padding(.trailing, -8)
+        }
+    }
+}
 
 // .fl-section-title
 struct FiloSectionTitle: View {
@@ -625,7 +653,7 @@ struct FiloField<Content: View>: View {
             Text(localized: label)
                 .filoFont(13, .semibold)
                 .foregroundStyle(FiloPalette.text)
-            content
+            content.environment(\.filoFieldLabel, label)
             if let hint {
                 Text(localized: hint)
                     .filoFont(12)
@@ -642,11 +670,15 @@ struct FiloTextField: View {
     @Binding var text: String
     var keyboard: UIKeyboardType = .default
     var isURL = false
+    // Typing starts here when the form opens.
+    var focusesOnAppear = false
     var onSubmit: () -> Void = {}
     @FocusState private var isFocused: Bool
+    @Environment(\.filoFieldLabel) private var fieldLabel
 
     var body: some View {
         TextField("", text: $text, prompt: Text(localized: placeholder).foregroundStyle(FiloPalette.muted))
+            .accessibilityLabel(L10n.string(fieldLabel ?? placeholder))
             .filoFont(14)
             .foregroundStyle(FiloPalette.text)
             .keyboardType(isURL ? .URL : keyboard)
@@ -655,12 +687,13 @@ struct FiloTextField: View {
             .submitLabel(.done)
             .onSubmit(onSubmit)
             .focused($isFocused)
+            .onAppear { if focusesOnAppear { isFocused = true } }
             .padding(.horizontal, 12)
             .frame(minHeight: FiloMetrics.controlHeight)
             .background(RoundedRectangle(cornerRadius: FiloMetrics.radius).fill(FiloPalette.surface))
             .overlay(
                 RoundedRectangle(cornerRadius: FiloMetrics.radius)
-                    .strokeBorder(isFocused ? FiloPalette.accent : FiloPalette.border, lineWidth: 1)
+                    .strokeBorder(isFocused ? FiloPalette.accent : FiloPalette.control, lineWidth: 1)
             )
             .background(
                 RoundedRectangle(cornerRadius: FiloMetrics.radius + 3)
@@ -699,11 +732,12 @@ struct FiloSelect<Value: Hashable>: View {
             .frame(minWidth: minWidth, maxWidth: minWidth == nil ? .infinity : nil)
             .frame(minHeight: FiloMetrics.controlHeight)
             .background(RoundedRectangle(cornerRadius: FiloMetrics.radius).fill(FiloPalette.surface))
-            .overlay(RoundedRectangle(cornerRadius: FiloMetrics.radius).strokeBorder(FiloPalette.border, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: FiloMetrics.radius).strokeBorder(FiloPalette.control, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .tint(FiloPalette.text)
         .accessibilityLabel(Text(localized: label))
+        .accessibilityValue(options.first(where: { $0.value == selection })?.label ?? "")
     }
 }
 

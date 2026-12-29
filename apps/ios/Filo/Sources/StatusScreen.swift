@@ -142,7 +142,7 @@ struct StatusScreen: View {
                     Text(sub.feedTitle)
                         .filoFont(14, .semibold)
                         .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -164,7 +164,7 @@ struct StatusScreen: View {
                         .foregroundStyle(FiloPalette.danger)
                 }
             }
-            FiloIconButton(.refresh, label: fetchBusy ? "取得中…" : "このフィードを取得", size: 16) {
+            FiloIconButton(.refresh, label: fetchBusy ? "取得中…" : "このフィードを取得", size: 16, context: sub.feedTitle) {
                 Task { await refreshFeed(sub.feedId) }
             }
             .disabled(isRefreshing || fetchBusy)

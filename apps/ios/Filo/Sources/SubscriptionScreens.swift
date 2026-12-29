@@ -33,6 +33,7 @@ final class SubscriptionsViewModel: ObservableObject {
         guard let index = subscriptions.firstIndex(where: { $0.id == subscriptionId }),
               let targetIndex = subscriptions.firstIndex(where: { $0.id == targetId }) else { return }
         subscriptions.swapAt(index, targetIndex)
+        Announcer.moved(subscriptions[targetIndex].displayTitle, to: targetGroupIndex + 1, of: groupIds.count)
         isBusy = true
         do {
             try await APIClient.shared.reorderSubscriptions(subscriptions.map(\.id))
@@ -57,6 +58,7 @@ final class SubscriptionsViewModel: ObservableObject {
         let target = index + direction
         guard tags.indices.contains(target) else { return }
         tags.swapAt(index, target)
+        Announcer.moved(tags[target].name, to: target + 1, of: tags.count)
         isBusy = true
         do {
             try await APIClient.shared.reorderTags(tags.map(\.id))
@@ -171,14 +173,19 @@ struct SubscriptionsScreen: View {
                     Group {
                         if let tag {
                             // タグ名タップでタグ絞り込み済み記事一覧へ遷移する (SCREENS.md)
-                            Button(label) { onSelectTag(tag.id) }
-                                .buttonStyle(.plain)
+                            Button { onSelectTag(tag.id) } label: {
+                                Text(label)
+                                    .frame(minHeight: 40)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         } else {
                             Text(label)
                         }
                     }
                     .filoFont(15, .bold)
                     .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
                     Text(L10n.format("%ld件の購読", items.count))
                         .filoFont(12)
                         .foregroundStyle(FiloPalette.muted)
@@ -187,11 +194,11 @@ struct SubscriptionsScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let tag {
                     HStack(spacing: 2) {
-                        FiloIconButton(.chevronUp, label: "タグを上へ", size: 16) { Task { await model.moveTag(tag.id, direction: -1) } }
+                        FiloIconButton(.chevronUp, label: "タグを上へ", size: 16, context: tag.name) { Task { await model.moveTag(tag.id, direction: -1) } }
                             .disabled(model.isBusy || model.tags.first?.id == tag.id)
-                        FiloIconButton(.chevronDown, label: "タグを下へ", size: 16) { Task { await model.moveTag(tag.id, direction: 1) } }
+                        FiloIconButton(.chevronDown, label: "タグを下へ", size: 16, context: tag.name) { Task { await model.moveTag(tag.id, direction: 1) } }
                             .disabled(model.isBusy || model.tags.last?.id == tag.id)
-                        FiloIconButton(.pencil, label: "名前変更", size: 16) {
+                        FiloIconButton(.pencil, label: "名前変更", size: 16, context: tag.name) {
                             renameText = tag.name
                             renamingTag = tag
                         }
@@ -228,16 +235,16 @@ struct SubscriptionsScreen: View {
             }
             .buttonStyle(.plain)
             HStack(spacing: 2) {
-                TagPicker(tags: model.tags, selectedIds: subscription.tagIds) { tagId in
+                TagPicker(tags: model.tags, selectedIds: subscription.tagIds, context: subscription.displayTitle) { tagId in
                     var next = subscription.tagIds
                     if let index = next.firstIndex(of: tagId) { next.remove(at: index) } else { next.append(tagId) }
                     Task { await model.setTags(subscription.id, tagIds: next) }
                 }
-                FiloIconButton(.chevronUp, label: "上へ", size: 16) {
+                FiloIconButton(.chevronUp, label: "上へ", size: 16, context: subscription.displayTitle) {
                     Task { await model.move(subscription.id, direction: -1, within: groupIds) }
                 }
                 .disabled(groupIds.first == subscription.id)
-                FiloIconButton(.chevronDown, label: "下へ", size: 16) {
+                FiloIconButton(.chevronDown, label: "下へ", size: 16, context: subscription.displayTitle) {
                     Task { await model.move(subscription.id, direction: 1, within: groupIds) }
                 }
                 .disabled(groupIds.last == subscription.id)

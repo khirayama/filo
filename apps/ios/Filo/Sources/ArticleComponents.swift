@@ -42,6 +42,8 @@ struct ArticleRowView: View {
     var onToggleRead: (() -> Void)? = nil
     var onToggleReadingList: (() -> Void)? = nil
     var onToggleBookmark: (() -> Void)? = nil
+    // Follows the selected row, so VoiceOver reads what J / K moved to.
+    var accessibilityFocus: AccessibilityFocusState<Int?>.Binding
     @ObservedObject private var translations = TitleTranslationStore.shared
     @State private var showOriginal = false
     @State private var hovered = false
@@ -53,6 +55,18 @@ struct ArticleRowView: View {
     private var translatedTitle: String? { translations.title(for: article.id) }
     private var displayTitle: String { (showOriginal ? nil : translatedTitle) ?? article.title }
     private var isRead: Bool { article.userState.isRead }
+    private var titleLanguage: String? { showOriginal || translatedTitle == nil ? article.sourceLanguage : nil }
+    // The weight, color and marks say this to the eye.
+    private var stateDescription: String {
+        [
+            isRead ? "既読" : "未読",
+            article.userState.inReadingList ? "リーディングリスト" : nil,
+            article.userState.isBookmarked ? "ブックマーク" : nil,
+        ].compactMap { $0.map(L10n.string) }.joined(separator: ", ")
+    }
+    private var readLabel: String { isRead ? "未読にする" : "既読にする" }
+    private var readingListLabel: String { article.userState.inReadingList ? "リーディングリストから削除" : "リーディングリストに追加" }
+    private var bookmarkLabel: String { article.userState.isBookmarked ? "ブックマークを解除" : "ブックマーク" }
 
     var body: some View {
         Group {
@@ -69,7 +83,12 @@ struct ArticleRowView: View {
         .background {
             Button { onOpen?() } label: { Color.clear.contentShape(Rectangle()) }
                 .buttonStyle(ArticleRowBackgroundStyle(highlighted: selected || hovered))
-                .accessibilityLabel(Text(verbatim: displayTitle))
+                .accessibilityLabel(Text(displayTitle, language: titleLanguage))
+                .accessibilityValue(stateDescription)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityFocused(accessibilityFocus, equals: article.id)
+                // Offered wherever the buttons themselves are shown.
+                .accessibilityActions { rowActions }
         }
         .overlay(alignment: .leading) {
             if selected {
@@ -80,16 +99,27 @@ struct ArticleRowView: View {
         .onHover { hovered = $0 }
         .sensoryFeedback(.impact(weight: .light), trigger: feedbackTick)
         .contextMenu {
-            if let url = safeHttpURL(article.canonicalUrl) {
-                Button {
-                    UIApplication.shared.open(url)
-                    onOpenedInBrowser?()
-                } label: {
+            if safeHttpURL(article.canonicalUrl) != nil {
+                Button(action: openInBrowser) {
                     Label { Text("ブラウザで開く") } icon: { Image(filoIcon: .externalLink) }
                 }
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private var rowActions: some View {
+        if let onToggleRead { Button(L10n.string(readLabel), action: onToggleRead) }
+        if let onToggleReadingList { Button(L10n.string(readingListLabel), action: onToggleReadingList) }
+        if let onToggleBookmark { Button(L10n.string(bookmarkLabel), action: onToggleBookmark) }
+        if safeHttpURL(article.canonicalUrl) != nil { Button(L10n.string("ブラウザで開く"), action: openInBrowser) }
+    }
+
+    private func openInBrowser() {
+        guard let url = safeHttpURL(article.canonicalUrl) else { return }
+        UIApplication.shared.open(url)
+        onOpenedInBrowser?()
     }
 
     private func act(_ action: () -> Void) {
@@ -153,19 +183,23 @@ struct ArticleRowView: View {
             }
             .frame(minWidth: 44, alignment: .trailing)
         }
-        .frame(height: 40)
+        .frame(minHeight: 40)
         .padding(.horizontal, FiloMetrics.desktopGutter)
     }
 
+    @ViewBuilder
     private var feedLabel: some View {
-        Text(article.feed.title)
+        let label = Text(article.feed.title)
             .filoFont(12)
             .foregroundStyle(FiloPalette.muted)
             .lineLimit(1)
             .truncationMode(.tail)
-            .contentShape(Rectangle())
-        .onTapGesture { onOpenFeed?() }
-        .accessibilityAddTraits(onOpenFeed == nil ? [] : .isLink)
+        if let onOpenFeed {
+            Button(action: onOpenFeed) { label.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+        } else {
+            label
+        }
     }
 
     @ViewBuilder
@@ -204,11 +238,14 @@ struct ArticleRowView: View {
         .filoFont(10)
         .foregroundStyle(FiloPalette.muted)
         .padding(.horizontal, 5)
-        .frame(height: 18)
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(FiloPalette.border, lineWidth: 1))
-        .contentShape(Rectangle())
+        .frame(minHeight: 18)
+        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(FiloPalette.control, lineWidth: 1))
+        // Taller to the finger than to the eye.
+        .contentShape(Rectangle().inset(by: -8))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(localized: showOriginal ? "原文" : "翻訳"))
+        .accessibilityLabel(showOriginal
+            ? "\(L10n.string("原文")): \(L10n.string("翻訳を表示"))"
+            : "\(L10n.string("翻訳")): \(L10n.string("原文を表示"))")
     }
 
     private var title: some View {
@@ -252,7 +289,7 @@ struct ArticleRowView: View {
             if let onToggleRead {
                 FiloIconButton(
                     .checkCircle,
-                    label: isRead ? "未読にする" : "既読にする",
+                    label: readLabel,
                     color: isRead ? FiloPalette.accent : nil,
                     action: { act(onToggleRead) },
                 )
@@ -260,7 +297,7 @@ struct ArticleRowView: View {
             if let onToggleReadingList {
                 FiloIconButton(
                     .queueAdd,
-                    label: article.userState.inReadingList ? "リーディングリストから削除" : "リーディングリストに追加",
+                    label: readingListLabel,
                     color: article.userState.inReadingList ? FiloPalette.accent : nil,
                     action: { act(onToggleReadingList) },
                 )
@@ -268,7 +305,7 @@ struct ArticleRowView: View {
             if let onToggleBookmark {
                 FiloIconButton(
                     .bookmark,
-                    label: article.userState.isBookmarked ? "ブックマークを解除" : "ブックマーク",
+                    label: bookmarkLabel,
                     color: article.userState.isBookmarked ? FiloPalette.star : nil,
                     filled: article.userState.isBookmarked,
                     action: { act(onToggleBookmark) },
@@ -361,6 +398,12 @@ struct ArticleListControls: View {
         .padding(.horizontal, 12)
         .padding(.top, 4)
         .padding(.bottom, 14)
+        .background {
+            Button(L10n.string("閉じる")) { isOpen = false }
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
     }
 
     private func group<Chips: View>(_ label: String, top: CGFloat, @ViewBuilder chips: () -> Chips) -> some View {

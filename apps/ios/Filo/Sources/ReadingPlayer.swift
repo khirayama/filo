@@ -534,6 +534,7 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
                     isRead: existing?.isRead ?? (sessionPage && item.isRead),
                 )
                 removedReadingListArticleIds.remove(saved.articleId)
+                Announcer.announce(L10n.string("リーディングリストに追加しました。"))
                 if let listIndex = readingListItems.firstIndex(where: { $0.articleId == saved.articleId }) {
                     readingListItems[listIndex] = savedItem
                 } else {
@@ -560,6 +561,7 @@ final class ReadingPlayerStore: NSObject, ObservableObject, AVSpeechSynthesizerD
             do {
                 _ = try await APIClient.shared.setReadingListMembership(articleId, active: false)
                 removedReadingListArticleIds.insert(articleId)
+                Announcer.announce(L10n.string("リーディングリストから削除しました。"))
             } catch {
                 errorMessage = ErrorMessages.message(for: error)
             }
@@ -718,12 +720,10 @@ struct ReadingSessionScreen: View {
     let temporaryUrl: String?
     let article: ReadingSessionArticle?
     @EnvironmentObject private var player: ReadingPlayerStore
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @StateObject private var history = ReadingPageHistory()
     @State private var isReadingListPresented = false
     @State private var isSettingsPresented = false
-    @State private var showShortcutHelp = false
 
     init(autoplay: Bool, temporaryUrl: String? = nil, article: ReadingSessionArticle? = nil) {
         self.autoplay = autoplay
@@ -785,6 +785,10 @@ struct ReadingSessionScreen: View {
         }
         // Back walks the page history first; the first page closes the screen.
         .environment(\.filoHistoryBack, history.canGoBack ? { history.goBack() } : nil)
+        .keyCommands(readingCommands)
+        .environment(\.filoShortcutsBlocked, player.pageEditing)
+        .announces(player.errorMessage)
+        .announces(busy ? player.noticeMessage : nil)
         .sheet(isPresented: $isSettingsPresented) {
             ReadingSettingsSheet(player: player)
                 .presentationDetents([.medium])
@@ -812,24 +816,20 @@ struct ReadingSessionScreen: View {
         }
         .onDisappear { player.isReadingBrowserVisible = false }
         .modifier(ReadingTranslationTask(player: player))
-        .background(
-            VStack(spacing: 0) {
-                Button("", action: { if player.isPlaying || player.isPreparing { player.pause() } else { player.play() } }).keyboardShortcut(.space, modifiers: [])
-                Button("", action: player.selectNext).keyboardShortcut("j", modifiers: [])
-                Button("", action: player.selectPrevious).keyboardShortcut("k", modifiers: [])
-                Button("", action: player.addCurrentPageToReadingList).keyboardShortcut("s", modifiers: [])
-                Button("", action: {
-                    if let url = safeHttpURL(player.currentPageUrl) { openURL(url) }
-                }).keyboardShortcut("v", modifiers: [])
-                Button("", action: { dismiss() }).keyboardShortcut(.escape, modifiers: [])
-                Button("", action: { showShortcutHelp = true }).keyboardShortcut("?", modifiers: [])
-            }
-            .frame(width: 1, height: 1)
-            .opacity(0)
-            .disabled(player.pageEditing)
-            .accessibilityHidden(true)
-        )
-        .sheet(isPresented: $showShortcutHelp) { ShortcutHelpView() }
+    }
+
+    private var readingCommands: [KeyCommand] {
+        [
+            KeyCommand("Space  読み上げ開始／停止", .space) {
+                if player.isPlaying || player.isPreparing { player.pause() } else { player.play() }
+            },
+            KeyCommand("J  次の記事", "j", action: player.selectNext),
+            KeyCommand("K  前の記事", "k", action: player.selectPrevious),
+            KeyCommand("S  リーディングリスト", "s", action: player.addCurrentPageToReadingList),
+            KeyCommand("V  元記事を開く", "v") {
+                if let url = safeHttpURL(player.currentPageUrl) { openURL(url) }
+            },
+        ]
     }
 
     private func readingMessage(_ message: String, color: Color) -> some View {
@@ -894,6 +894,7 @@ private struct ReadingToolbar: View {
 // of the page in a sheet (Android `ReadingSettingsSheet`).
 private struct ReadingSettingsSheet: View {
     @ObservedObject var player: ReadingPlayerStore
+    @Environment(\.dismiss) private var dismiss
 
     private static let languages: [(code: String, name: String)] = [
         ("ja", "日本語"), ("en", "English"), ("zh", "简体中文"), ("ko", "한국어"), ("es", "Español"),
@@ -902,10 +903,8 @@ private struct ReadingSettingsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(localized: "読み上げ設定")
-                .filoFont(16, .bold)
-                .padding(.vertical, 12)
-                .accessibilityAddTraits(.isHeader)
+            FiloSheetHeader(title: "読み上げ設定") { dismiss() }
+                .padding(.vertical, 4)
             setting("声") {
                 FiloSelect(
                     selection: Binding(
@@ -984,15 +983,9 @@ private struct ReadingListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(localized: "リーディングリスト")
-                    .filoFont(16, .bold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                FiloIconButton(.close, label: "閉じる", action: onClose)
-            }
-            .padding(.leading, FiloMetrics.gutter)
-            .padding(.trailing, FiloMetrics.gutter - 8)
-            .frame(height: FiloMetrics.headerHeight)
+            FiloSheetHeader(title: "リーディングリスト", onClose: onClose)
+            .padding(.horizontal, FiloMetrics.gutter)
+            .frame(minHeight: FiloMetrics.headerHeight)
             .overlay(alignment: .bottom) { FiloDivider() }
             if items.isEmpty {
                 if isLoading {
@@ -1021,7 +1014,7 @@ private struct ReadingListView: View {
                 onSelect(item.articleId)
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.article.title)
+                    Text(item.article.title, language: item.article.sourceLanguage)
                         .filoFont(15, isCurrent ? .semibold : .regular)
                         .lineSpacing(4)
                         .lineLimit(2)
@@ -1035,7 +1028,8 @@ private struct ReadingListView: View {
             }
             .buttonStyle(.plain)
             .disabled(safeHttpURL(item.article.canonicalUrl) == nil)
-            FiloIconButton(.trash, label: "リーディングリストから削除", size: 16, danger: true) {
+            .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            FiloIconButton(.trash, label: "リーディングリストから削除", size: 16, danger: true, context: item.article.title) {
                 onRemove(item.articleId)
             }
             .disabled(item.articleId <= 0)

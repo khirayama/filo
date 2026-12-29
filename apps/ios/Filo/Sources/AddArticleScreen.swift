@@ -2,6 +2,8 @@ import SwiftUI
 
 struct AddArticleScreen: View {
     let onSaved: () -> Void
+    // A shared page arrives with its URL filled in; there is nothing to type.
+    private let initiallyEmpty: Bool
     @State private var url: String
     @State private var isSubmitting = false
     @State private var errorMessage: String?
@@ -9,6 +11,7 @@ struct AddArticleScreen: View {
 
     init(initialUrl: String, onSaved: @escaping () -> Void) {
         self.onSaved = onSaved
+        initiallyEmpty = initialUrl.isEmpty
         _url = State(initialValue: initialUrl)
     }
 
@@ -18,7 +21,7 @@ struct AddArticleScreen: View {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 20) {
                         FiloField(label: "記事URL", hint: "URLをリーディングリストに保存します。") {
-                            FiloTextField(placeholder: "https://example.com/article", text: $url, isURL: true) {
+                            FiloTextField(placeholder: "https://example.com/article", text: $url, isURL: true, focusesOnAppear: initiallyEmpty) {
                                 Task { await submit() }
                             }
                         }

@@ -108,6 +108,9 @@ struct BetterAuthView: View {
     @State private var signUp = false
     @State private var error: String?
     @FocusState private var focusedField: AuthFocusField?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var brandSize: CGFloat = 34
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 30
 
     private func submit() {
         guard !auth.isSubmitting else { return }
@@ -144,7 +147,7 @@ struct BetterAuthView: View {
                     AuthBrandMark()
                     VStack(spacing: 8) {
                         Text("Filo")
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .font(.system(size: brandSize, weight: .bold, design: .rounded))
                             .tracking(-1)
                         Text(L10n.string("リーディングリスト"))
                             .font(.caption.weight(.semibold))
@@ -153,11 +156,12 @@ struct BetterAuthView: View {
                             .tracking(1.4)
                     }
 
-                    VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 18) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(L10n.string(signUp ? "アカウント作成" : "サインイン"))
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
+                                .font(.system(size: titleSize, weight: .bold, design: .rounded))
                                 .tracking(-0.7)
+                                .accessibilityAddTraits(.isHeader)
                             Text(L10n.string("RSSで集めた記事を、翻訳して読み、聴く。"))
                                 .font(.subheadline)
                                 .foregroundStyle(FiloPalette.muted)
@@ -167,6 +171,7 @@ struct BetterAuthView: View {
                         VStack(spacing: 14) {
                             AuthInputField(label: L10n.string("メールアドレス"), icon: "envelope") {
                                 TextField(L10n.string("メールアドレス"), text: $email)
+                                    .accessibilityLabel(L10n.string("メールアドレス"))
                                     .textInputAutocapitalization(.never)
                                     .keyboardType(.emailAddress)
                                     .textContentType(.username)
@@ -177,6 +182,7 @@ struct BetterAuthView: View {
                             }
                             AuthInputField(label: L10n.string("パスワード"), icon: "lock") {
                                 SecureField(L10n.string("パスワード"), text: $password)
+                                    .accessibilityLabel(L10n.string("パスワード"))
                                     .textContentType(signUp ? .newPassword : .password)
                                     .submitLabel(.go)
                                     .focused($focusedField, equals: .password)
@@ -205,19 +211,20 @@ struct BetterAuthView: View {
                                 Text(L10n.string(signUp ? "アカウント作成" : "サインイン"))
                                 Spacer()
                                 if auth.isSubmitting {
-                                    ProgressView().tint(FiloPalette.onAccent)
+                                    ProgressView().tint(FiloPalette.onPrimary)
                                 } else {
                                     Image(systemName: "arrow.up.right")
                                         .font(.subheadline.weight(.bold))
+                                        .accessibilityHidden(true)
                                 }
                             }
                             .font(.headline)
-                            .foregroundStyle(FiloPalette.onAccent)
+                            .foregroundStyle(FiloPalette.onPrimary)
                             .padding(.horizontal, 18)
                             .frame(maxWidth: .infinity, minHeight: 54)
                             .background(
                                 LinearGradient(
-                                    colors: [FiloPalette.accent, Color(hex: 0x7658E8)],
+                                    colors: [FiloPalette.primary, Color(hex: 0x7658E8)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing,
                                 )
@@ -242,6 +249,7 @@ struct BetterAuthView: View {
                             }
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(FiloPalette.accent)
+                            .buttonStyle(AuthLinkStyle())
                             .frame(maxWidth: .infinity, alignment: .center)
                         }
 
@@ -249,7 +257,7 @@ struct BetterAuthView: View {
                             Text(L10n.string(signUp ? "すでにアカウントをお持ちですか？" : "はじめてご利用ですか？"))
                                 .foregroundStyle(FiloPalette.muted)
                             Button(L10n.string(signUp ? "サインインへ" : "アカウントを作成")) {
-                                withAnimation(.easeOut(duration: 0.2)) {
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                                     signUp.toggle()
                                     error = nil
                                     focusedField = nil
@@ -257,6 +265,7 @@ struct BetterAuthView: View {
                             }
                             .fontWeight(.semibold)
                             .foregroundStyle(FiloPalette.accent)
+                            .buttonStyle(AuthLinkStyle())
                         }
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -275,6 +284,16 @@ struct BetterAuthView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+    }
+}
+
+// A text link as tall as a finger (44pt).
+private struct AuthLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 
@@ -311,6 +330,7 @@ private struct AuthBrandMark: View {
                 .foregroundStyle(.white)
         }
         .frame(width: 72, height: 72)
+        .accessibilityHidden(true)
         .shadow(color: FiloPalette.accent.opacity(0.25), radius: 16, y: 8)
     }
 }
@@ -331,11 +351,14 @@ private struct AuthInputField<Content: View>: View {
             Text(label)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(FiloPalette.text)
+                // The field says it itself.
+                .accessibilityHidden(true)
             HStack(spacing: 10) {
                 Image(systemName: icon)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FiloPalette.muted)
                     .frame(minWidth: 20)
+                    .accessibilityHidden(true)
                 content
                     .font(.body)
                     .foregroundStyle(FiloPalette.text)
@@ -343,7 +366,7 @@ private struct AuthInputField<Content: View>: View {
             .padding(.horizontal, 14)
             .frame(minHeight: 52)
             .background(FiloPalette.background.opacity(0.72), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(FiloPalette.border, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(FiloPalette.control, lineWidth: 1))
         }
     }
 }
@@ -360,5 +383,6 @@ private struct AuthMessage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
             .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .announces(message)
     }
 }

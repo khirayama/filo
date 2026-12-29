@@ -280,6 +280,8 @@ final class ArticlesViewModel: ObservableObject {
             FiloAnalytics.track(isBookmarked ? "add_to_wishlist" : "remove_from_wishlist", parameters: ["article_id": articleId])
         }
         applyState(optimistic, to: articleId, keepInList: keepInList)
+        // Opening marks read on its own; only an action the user took is spoken.
+        if !keepInList { Announcer.articleState(isRead: isRead, inReadingList: inReadingList, isBookmarked: isBookmarked) }
         applyUnreadDelta(before: before, after: optimistic, subscriptionIds: subscriptionIds)
         do {
             let state: ArticleUserState
@@ -353,14 +355,13 @@ struct ArticlesScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var showRemoveReadConfirm = false
     @State private var showMarkAllConfirm = false
-    @State private var selectedArticleIndex: Int? = nil
+    @State private var selection = ArticleSelection()
     @State private var listScrollPosition: Int? = nil
     @State private var scrollToTopToken = 0
-    @State private var visibleArticleIds: Set<Int> = []
     @State private var viewedArticleIds = ""
     @State private var didLoad = false
-    @State private var showShortcutHelp = false
-    @FocusState private var isKeyboardFocused: Bool
+    @AccessibilityFocusState private var accessibilityFocus: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.filoIsDesktop) private var isDesktop
 
     var body: some View {
@@ -369,23 +370,7 @@ struct ArticlesScreen: View {
         } content: {
             articleList
         }
-        .focusable()
-        .focused($isKeyboardFocused)
-        .focusEffectDisabled()
-        .onKeyPress(
-            keys: [KeyEquivalent("j"), .downArrow, KeyEquivalent("k"), .upArrow],
-            phases: [.down, .repeat]
-        ) { press in
-            guard press.modifiers.isEmpty else { return .ignored }
-            if press.key == .downArrow || press.key == KeyEquivalent("j") {
-                moveSelection(1)
-            } else if press.key == .upArrow || press.key == KeyEquivalent("k") {
-                moveSelection(-1)
-            } else {
-                return .ignored
-            }
-            return .handled
-        }
+        .articleKeyNavigation { selection.move($0, in: model.articles) }
         .confirmationDialog("既読の記事をリーディングリストから削除しますか？", isPresented: $showRemoveReadConfirm, titleVisibility: .visible) {
             Button("既読記事を削除", role: .destructive) { Task { await model.removeReadArticlesFromReadingList() } }
         }
@@ -397,7 +382,6 @@ struct ArticlesScreen: View {
             Button("すべて既読にする") { Task { await markAllReadAndResetList() } }
         }
         .onAppear {
-            isKeyboardFocused = true
             // load() covers the first appearance. On every return, pick up what
             // the screens above changed without racing that load. The reading
             // screen marks articles read on the server, so the rows must reload too.
@@ -434,9 +418,7 @@ struct ArticlesScreen: View {
         .onChange(of: model.bookmarkedOnly) { Task { await model.reloadArticles() } }
         .onChange(of: model.readingListOnly) { Task { await model.reloadArticles() } }
         .onChange(of: model.articles) { _, articles in
-            if let selectedArticleIndex {
-                self.selectedArticleIndex = min(selectedArticleIndex, max(articles.count - 1, 0))
-            }
+            selection.update(articles)
             let ids = articles.map { String($0.id) }.joined(separator: ",")
             if !ids.isEmpty && ids != viewedArticleIds {
                 viewedArticleIds = ids
@@ -448,8 +430,7 @@ struct ArticlesScreen: View {
         .onChange(of: translations.isEnabled) { registerTitlesForTranslation() }
         // 設定は articles より後に届くので、届いてから表示言語を入れ直す
         .onChange(of: model.settings) { registerTitlesForTranslation() }
-        .background(shortcutButtons)
-        .sheet(isPresented: $showShortcutHelp) { ShortcutHelpView() }
+        .keyCommands(articleCommands)
         .overlay(alignment: .bottom) {
             if let notice = notice {
                 FiloToast(message: notice)
@@ -531,6 +512,7 @@ struct ArticlesScreen: View {
             .background(FiloPalette.background)
             .environment(\.defaultMinListRowHeight, 0)
             .refreshable { await model.refreshFeedsAndReload() }
+            .announces(model.hasNewArticles ? L10n.string("新着記事があります") : nil)
             .overlay(alignment: .top) {
                 if model.hasNewArticles {
                     FiloButton("新着記事があります", icon: .refresh, kind: .primary) {
@@ -540,7 +522,7 @@ struct ArticlesScreen: View {
                             defer { isLoadingNewArticles = false }
                             await model.reloadArticles()
                             guard !model.hasNewArticles, model.errorMessage == nil else { return }
-                            selectedArticleIndex = nil
+                            selection.clear()
                             listScrollPosition = nil
                             scrollToTopToken += 1
                             await model.refreshUnreadCounts()
@@ -551,11 +533,16 @@ struct ArticlesScreen: View {
                 }
             }
             .scrollPosition(id: $listScrollPosition)
-            .onChange(of: selectedArticleIndex) { _, index in
-                guard let index, model.articles.indices.contains(index) else { return }
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    proxy.scrollTo(model.articles[index].id, anchor: .center)
+            .onChange(of: selection.id) { _, id in
+                // VoiceOver has scrolled to a row it moved to by itself.
+                guard let id, accessibilityFocus != id else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) {
+                    proxy.scrollTo(id, anchor: .center)
                 }
+                accessibilityFocus = id
+            }
+            .onChange(of: accessibilityFocus) { _, id in
+                if let id { selection.select(id, in: model.articles) }
             }
             .onChange(of: scrollToTopToken) { _, _ in
                 guard let firstArticle = model.articles.first else { return }
@@ -580,7 +567,7 @@ struct ArticlesScreen: View {
             ForEach(Array(model.articles.enumerated()), id: \.element.id) { index, article in
                 ArticleRowView(
                     article: article,
-                    selected: article.id == selectedArticle?.id,
+                    selected: article.id == selection.id,
                     onOpenFeed: article.subscriptionContext.subscriptionIds.first.map { subscriptionId in
                         { path.append(AppRoute.subscriptionDetail(subscriptionId)) }
                     },
@@ -595,17 +582,18 @@ struct ArticlesScreen: View {
                     onToggleBookmark: {
                         Task { await model.patchState(article.id, isBookmarked: !article.userState.isBookmarked) }
                     },
+                    accessibilityFocus: $accessibilityFocus,
                 )
                 .filoListRow()
                 .id(article.id)
-                .onAppear { visibleArticleIds.insert(article.id) }
+                .onAppear { selection.visibleIds.insert(article.id) }
                 // Keyed by the cursor: a page without new rows keeps loading. The
                 // inner task outlives the row when it scrolls away.
                 .task(id: model.errorMessage == nil && model.loadMoreError == nil && index >= model.articles.count - 4 ? model.nextCursor : nil) {
                     guard model.errorMessage == nil, model.loadMoreError == nil, index >= model.articles.count - 4 else { return }
                     Task { await model.loadMore() }
                 }
-                .onDisappear { visibleArticleIds.remove(article.id) }
+                .onDisappear { selection.visibleIds.remove(article.id) }
             }
             if model.isLoadingMore {
                 FiloSpinner().filoListRow()
@@ -616,25 +604,6 @@ struct ArticlesScreen: View {
                     .filoListRow()
             }
         }
-    }
-
-    private var selectedArticle: ArticleListItem? {
-        guard let selectedArticleIndex, model.articles.indices.contains(selectedArticleIndex) else { return nil }
-        return model.articles[selectedArticleIndex]
-    }
-
-    private func moveSelection(_ offset: Int) {
-        guard !model.articles.isEmpty else { return }
-        let selectedIsVisible = selectedArticleIndex.map { index in
-            model.articles.indices.contains(index) && visibleArticleIds.contains(model.articles[index].id)
-        } ?? false
-        let startIndex = selectedIsVisible
-            ? selectedArticleIndex!
-            : model.articles.firstIndex(where: { visibleArticleIds.contains($0.id) })
-                ?? model.articles.firstIndex(where: { $0.id == listScrollPosition })
-                ?? 0
-        let nextIndex = selectedIsVisible ? startIndex + offset : startIndex
-        selectedArticleIndex = min(max(nextIndex, 0), model.articles.count - 1)
     }
 
     private func open(_ article: ArticleListItem, external: Bool) {
@@ -648,48 +617,37 @@ struct ArticlesScreen: View {
         }
     }
 
-    private func openSelectedArticle(external: Bool) {
-        guard let article = keyboardArticle() else { return }
-        open(article, external: external)
+    // Acts on the selected article, or the first one before anything is selected.
+    private func withSelected(_ action: @escaping (ArticleListItem) -> Void) -> () -> Void {
+        { if let article = selection.selectedOrFirst(in: model.articles) { action(article) } }
     }
 
-    private func keyboardArticle() -> ArticleListItem? {
-        guard !model.articles.isEmpty else { return nil }
-        let index = min(selectedArticleIndex ?? 0, model.articles.count - 1)
-        selectedArticleIndex = index
-        return model.articles[index]
-    }
-
-    private var shortcutButtons: some View {
-        VStack(spacing: 0) {
-            Button("", action: { openSelectedArticle(external: false) }).keyboardShortcut(.return, modifiers: [])
-            Button("", action: { openSelectedArticle(external: false) }).keyboardShortcut("o", modifiers: [])
-            Button("", action: { openSelectedArticle(external: true) }).keyboardShortcut("v", modifiers: [])
-            Button("", action: {
-                guard let article = keyboardArticle() else { return }
+    private var articleCommands: [KeyCommand] {
+        [
+            KeyCommand("J / ↓  次の記事", "j") { selection.move(1, in: model.articles) },
+            KeyCommand("K / ↑  前の記事", "k") { selection.move(-1, in: model.articles) },
+            KeyCommand("Enter / O  記事を開く", .return, action: withSelected { open($0, external: false) }),
+            KeyCommand("Enter / O  記事を開く", "o", action: withSelected { open($0, external: false) }),
+            KeyCommand("V  元記事を開く", "v", action: withSelected { open($0, external: true) }),
+            KeyCommand("M  既読／未読", "m", action: withSelected { article in
                 Task { await model.patchState(article.id, isRead: !article.userState.isRead) }
-            }).keyboardShortcut("m", modifiers: [])
-            Button("", action: {
-                guard let article = keyboardArticle() else { return }
+            }),
+            KeyCommand("S  リーディングリスト", "s", action: withSelected { article in
                 Task { await model.patchState(article.id, inReadingList: !article.userState.inReadingList) }
-            }).keyboardShortcut("s", modifiers: [])
-            Button("", action: {
-                guard let article = keyboardArticle() else { return }
+            }),
+            KeyCommand("B  ブックマーク", "b", action: withSelected { article in
                 Task { await model.patchState(article.id, isBookmarked: !article.userState.isBookmarked) }
-            }).keyboardShortcut("b", modifiers: [])
-            Button("", action: { Task { await model.refreshFeedsAndReload() } }).keyboardShortcut("r", modifiers: [])
-            Button("", action: { if !model.bookmarkedOnly && !model.readingListOnly && model.markAllUpToArticleId != nil { showMarkAllConfirm = true } })
-                .keyboardShortcut("a", modifiers: [.shift])
-            Button("", action: { showShortcutHelp = true }).keyboardShortcut("?", modifiers: [])
-        }
-        .frame(width: 1, height: 1)
-        .opacity(0)
-        .accessibilityHidden(true)
+            }),
+            KeyCommand("R  更新", "r") { Task { await model.refreshFeedsAndReload() } },
+            KeyCommand("Shift+A  すべて既読", "a", modifiers: .shift) {
+                if !model.bookmarkedOnly, !model.readingListOnly, model.markAllUpToArticleId != nil { showMarkAllConfirm = true }
+            },
+        ]
     }
 
     private func markAllReadAndResetList() async {
         guard await model.markAllRead() else { return }
-        selectedArticleIndex = nil
+        selection.clear()
         listScrollPosition = nil
         scrollToTopToken += 1
     }
@@ -726,56 +684,5 @@ struct ArticlesScreen: View {
     private var relevantSubscriptions: [Subscription] {
         guard let tagId = model.selectedTagId else { return model.subscriptions }
         return model.subscriptions.filter { $0.tagIds.contains(tagId) }
-    }
-}
-
-struct ShortcutHelpView: View {
-    @Environment(\.dismiss) private var dismiss
-
-    // Keys and descriptions share one localized string, split at the gap.
-    private let shortcuts = [
-        "J / ↓  次の記事",
-        "K / ↑  前の記事",
-        "Enter / O  記事を開く",
-        "V  元記事を開く",
-        "M  既読／未読",
-        "S  リーディングリスト",
-        "B  ブックマーク",
-        "R  更新",
-        "Shift+A  すべて既読",
-        "?  この一覧",
-    ].map { entry -> (key: String, label: String) in
-        let localized = L10n.string(entry)
-        guard let gap = localized.range(of: "  ") else { return (localized, "") }
-        return (String(localized[..<gap.lowerBound]), String(localized[gap.upperBound...]))
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(localized: "ショートカット")
-                    .filoFont(16, .bold)
-                Spacer()
-                FiloIconButton(.close, label: "閉じる") { dismiss() }
-                    .padding(.trailing, -8)
-            }
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                ForEach(shortcuts, id: \.key) { shortcut in
-                    GridRow {
-                        Text(verbatim: shortcut.key)
-                            .filoFont(14, .medium)
-                            .monospacedDigit()
-                        Text(verbatim: shortcut.label)
-                            .filoFont(14)
-                            .foregroundStyle(FiloPalette.muted)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(FiloPalette.text)
-        .padding(20)
-        .presentationDetents([.medium])
-        .presentationBackground(FiloPalette.surface)
     }
 }

@@ -13,6 +13,8 @@ struct SettingsScreen: View {
     @State private var deletionToken: String?
     @State private var navigateToDeletion = false
     @State private var pollTask: Task<Void, Never>?
+    @State private var showShortcutHelp = false
+    @ObservedObject private var shortcuts = ShortcutPreference.shared
     @ObservedObject private var languageManager = LanguageManager.shared
     @ObservedObject private var titleTranslations = TitleTranslationStore.shared
 
@@ -68,6 +70,8 @@ struct SettingsScreen: View {
                 Task { await importOpml(url) }
             }
         }
+        .announces(importMessage)
+        .sheet(isPresented: $showShortcutHelp) { ShortcutHelpView() }
         .confirmationDialog("アカウントを削除しますか？この操作は取り消せません。", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("削除する", role: .destructive) {
                 Task { await deleteAccount() }
@@ -121,6 +125,10 @@ struct SettingsScreen: View {
                     set: { value in Task { await update(openInBrowserByDefault: value) } },
                 ))
             }
+            FiloCardRow("キーボードショートカット", hint: "文字キーや数字キーだけで操作します。この端末だけの設定です。") {
+                FiloButton("一覧を表示", small: true) { showShortcutHelp = true }
+                FiloToggle(label: "キーボードショートカット", isOn: $shortcuts.isEnabled)
+            }
         }
     }
 
@@ -158,6 +166,20 @@ struct SettingsScreen: View {
         )
     }
 
+    private func importCounts(_ job: OpmlImportJob) -> String {
+        L10n.format("追加 %ld / スキップ %ld / 失敗 %ld", job.created ?? 0, job.skipped ?? 0, job.failed ?? 0)
+    }
+
+    private var importMessage: String? {
+        importJob.map { job in
+            switch job.status {
+            case "pending", "running": return L10n.string("インポート処理中…")
+            case "completed": return "\(L10n.string("インポート完了")) \(importCounts(job))"
+            default: return L10n.string("インポート失敗")
+            }
+        }
+    }
+
     private var opmlSection: some View {
         section("OPML") {
             FiloCardRow {
@@ -181,7 +203,7 @@ struct SettingsScreen: View {
                         FiloBadge(label: "インポート処理中…")
                     case "completed":
                         FiloBadge(label: "インポート完了", tone: .ok)
-                        Text(L10n.format("追加 %ld / スキップ %ld / 失敗 %ld", importJob.created ?? 0, importJob.skipped ?? 0, importJob.failed ?? 0))
+                        Text(importCounts(importJob))
                             .filoFont(13)
                             .foregroundStyle(FiloPalette.muted)
                         if let failures = importJob.failures, !failures.isEmpty {
@@ -370,6 +392,7 @@ struct AccountDeletionStatusScreen: View {
                 .padding(.top, 24)
             }
         }
+        .announces(statusMessage)
         .task { startPolling() }
         .onDisappear { pollTask?.cancel() }
     }
@@ -397,6 +420,14 @@ struct AccountDeletionStatusScreen: View {
             }
         } else {
             FiloSpinner(label: "状態を確認しています…")
+        }
+    }
+
+    private var statusMessage: String? {
+        switch status?.status {
+        case "completed": return L10n.string("アカウントの削除が完了しました。ご利用ありがとうございました。")
+        case "failed": return L10n.string("削除処理に失敗しました")
+        default: return nil
         }
     }
 

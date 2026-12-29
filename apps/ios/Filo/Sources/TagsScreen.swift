@@ -14,6 +14,7 @@ struct TagsScreen: View {
     @State private var pendingDelete: Tag?
     @State private var isReordering = false
     @Environment(\.filoIsDesktop) private var isDesktop
+    @Environment(\.filoEscape) private var escape
 
     var body: some View {
         FiloPage("タグ管理") {
@@ -47,6 +48,8 @@ struct TagsScreen: View {
                 .padding(.bottom, 64)
             }
         }
+        // Escape leaves the editor first, then the screen.
+        .environment(\.filoEscape, editingTagId == nil ? escape : { editingTagId = nil })
         .task { await load() }
         .confirmationDialog(
             L10n.format("タグ%@を削除しますか？購読は削除されません。", pendingDelete.map { "「\($0.name)」" } ?? ""),
@@ -72,7 +75,7 @@ struct TagsScreen: View {
                     ), supportsOpacity: false)
                     .labelsHidden()
                     .frame(width: FiloMetrics.controlHeight, height: FiloMetrics.controlHeight)
-                    FiloTextField(placeholder: "タグ名", text: $editName) { Task { await saveEdit(tag) } }
+                    FiloTextField(placeholder: "タグ名", text: $editName, focusesOnAppear: true) { Task { await saveEdit(tag) } }
                         .frame(minWidth: 160, maxWidth: 400)
                     HStack(spacing: 6) {
                         if !editColor.isEmpty {
@@ -98,16 +101,16 @@ struct TagsScreen: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 2) {
-                        FiloIconButton(.chevronUp, label: "上へ", size: 16) { move(tag, by: -1) }
+                        FiloIconButton(.chevronUp, label: "上へ", size: 16, context: tag.name) { move(tag, by: -1) }
                             .disabled(tags.first?.id == tag.id)
-                        FiloIconButton(.chevronDown, label: "下へ", size: 16) { move(tag, by: 1) }
+                        FiloIconButton(.chevronDown, label: "下へ", size: 16, context: tag.name) { move(tag, by: 1) }
                             .disabled(tags.last?.id == tag.id)
-                        FiloIconButton(.pencil, label: "編集", size: 16) {
+                        FiloIconButton(.pencil, label: "編集", size: 16, context: tag.name) {
                             editingTagId = tag.id
                             editName = tag.name
                             editColor = tag.color ?? ""
                         }
-                        FiloIconButton(.trash, label: "削除", size: 16, danger: true) { pendingDelete = tag }
+                        FiloIconButton(.trash, label: "削除", size: 16, danger: true, context: tag.name) { pendingDelete = tag }
                     }
                     .disabled(isReordering)
                 }
@@ -124,6 +127,7 @@ struct TagsScreen: View {
         guard !isReordering, let index = tags.firstIndex(of: tag), tags.indices.contains(index + offset) else { return }
         let original = tags
         tags.swapAt(index, index + offset)
+        Announcer.moved(tag.name, to: index + offset + 1, of: tags.count)
         let reorderedIds = tags.map(\.id)
         isReordering = true
         Task {

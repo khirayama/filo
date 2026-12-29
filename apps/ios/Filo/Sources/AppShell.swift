@@ -34,6 +34,9 @@ struct FiloPage<Actions: View, Content: View>: View {
     @ViewBuilder var actions: Actions
     @ViewBuilder var content: Content
 
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.filoEscape) private var escape
+
     init(
         _ title: String,
         showsBack: Bool = false,
@@ -55,6 +58,18 @@ struct FiloPage<Actions: View, Content: View>: View {
         .background(FiloPalette.background)
         .foregroundStyle(FiloPalette.text)
         .toolbar(.hidden, for: .navigationBar)
+        .modifier(FiloPageEscape(action: showsBack ? { dismiss() } : escape))
+    }
+}
+
+// Escape, and the VoiceOver scrub, go back from any screen above the articles.
+private struct FiloPageEscape: ViewModifier {
+    let action: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        content
+            .keyCommands(action.map { [KeyCommand("Esc  閉じる／戻る", .escape, action: $0)] } ?? [], alwaysOn: true)
+            .accessibilityAction(.escape) { action?() }
     }
 }
 
@@ -92,7 +107,7 @@ struct FiloPageHeader<Actions: View>: View {
         .padding(.leading, hasLead ? gutter - 8 : gutter)
         // Icon buttons carry their own inset, so they end near the gutter.
         .padding(.trailing, gutter - 8)
-        .frame(height: isDesktop ? FiloMetrics.desktopHeaderHeight : FiloMetrics.headerHeight)
+        .frame(minHeight: isDesktop ? FiloMetrics.desktopHeaderHeight : FiloMetrics.headerHeight)
         .background(FiloPalette.background.opacity(0.92).background(.ultraThinMaterial).ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) { FiloDivider() }
         .zIndex(1)
@@ -234,12 +249,13 @@ struct SidebarNav: View {
             .accessibilityLabel(Text(localized: "追加"))
             if let onClose {
                 Button(action: onClose) { NavIconLabel(icon: .close) }
+                    .keyboardShortcut(.cancelAction)
                     .buttonStyle(NavRowStyle(isActive: false))
                     .accessibilityLabel(Text(localized: "閉じる"))
             }
         }
         .padding(Metrics.pad)
-        .frame(height: Metrics.band)
+        .frame(minHeight: Metrics.band)
     }
 
     private func isViewActive(tagId: Int?, readingList: Bool, bookmarked: Bool) -> Bool {
@@ -291,6 +307,7 @@ struct SidebarNav: View {
                     NavRowLabel(title: label, count: unread, isActive: false, muted: true)
                 }
                 .buttonStyle(NavRowStyle(isActive: false))
+                .accessibilityHidden(true)
             }
             Button {
                 toggleExpanded(key)
@@ -399,6 +416,7 @@ private struct NavCount: View {
             .monospacedDigit()
             .lineLimit(1)
             .fixedSize()
+            .accessibilityLabel(L10n.format("未読%ld件", count))
             .foregroundStyle(isActive ? FiloPalette.text : FiloPalette.muted)
             .frame(minWidth: Metrics.icon)
     }

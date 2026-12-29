@@ -170,6 +170,8 @@ final class SubscriptionDetailViewModel: ObservableObject {
         errorMessage = nil
         let before = article.userState
         applyState(before.applying(isRead: isRead, inReadingList: inReadingList, isBookmarked: isBookmarked), to: articleId, keepInList: keepInList)
+        // Opening marks read on its own; only an action the user took is spoken.
+        if !keepInList { Announcer.articleState(isRead: isRead, inReadingList: inReadingList, isBookmarked: isBookmarked) }
         do {
             let state: ArticleUserState
             if let isRead {
@@ -326,10 +328,9 @@ struct SubscriptionDetailScreen: View {
     @State private var showUnsubscribeConfirm = false
     @State private var showMarkAllConfirm = false
     @State private var showFeedUrl = false
-    @State private var selectedArticleIndex: Int?
-    @State private var visibleArticleIds: Set<Int> = []
-    @State private var showShortcutHelp = false
-    @FocusState private var isKeyboardFocused: Bool
+    @State private var selection = ArticleSelection()
+    @AccessibilityFocusState private var accessibilityFocus: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         subscriptionId: Int,
@@ -401,17 +402,9 @@ struct SubscriptionDetailScreen: View {
                 }
             }
         }
-        .focusable()
-        .focused($isKeyboardFocused)
-        .focusEffectDisabled()
-        .onAppear { isKeyboardFocused = true }
-        .onKeyPress(keys: [KeyEquivalent("j"), .downArrow, KeyEquivalent("k"), .upArrow], phases: [.down, .repeat]) { press in
-            guard press.modifiers.isEmpty else { return .ignored }
-            moveSelection(press.key == .downArrow || press.key == KeyEquivalent("j") ? 1 : -1)
-            return .handled
-        }
-        .background(shortcutButtons)
-        .sheet(isPresented: $showShortcutHelp) { ShortcutHelpView() }
+        .articleKeyNavigation { selection.move($0, in: model.articles) }
+        .keyCommands(articleCommands)
+        .announces(model.hasNewArticles ? L10n.string("新着記事があります") : nil)
         .task {
             if !didLoad {
                 await model.load()
@@ -438,7 +431,7 @@ struct SubscriptionDetailScreen: View {
         // 翻訳トグルが ON の間は、表示された記事を翻訳対象にする
         .onChange(of: model.articles, initial: true) { translations.register(model.articles) }
         .onChange(of: model.articles) { _, articles in
-            if let index = selectedArticleIndex { selectedArticleIndex = articles.isEmpty ? nil : min(index, articles.count - 1) }
+            selection.update(articles)
         }
         .onChange(of: translations.isEnabled) { translations.register(model.articles) }
         .overlay(alignment: .bottom) {
@@ -510,7 +503,7 @@ struct SubscriptionDetailScreen: View {
                     ForEach(Array(model.articles.enumerated()), id: \.element.id) { index, article in
                         ArticleRowView(
                             article: article,
-                            selected: selectedArticle?.id == article.id,
+                            selected: selection.id == article.id,
                             showFeed: false,
                             onOpen: { open(article, external: false) },
                             onOpenedInBrowser: { model.markOpened(article) },
@@ -523,15 +516,16 @@ struct SubscriptionDetailScreen: View {
                             onToggleBookmark: {
                                 Task { await model.patchState(article.id, isBookmarked: !article.userState.isBookmarked) }
                             },
+                            accessibilityFocus: $accessibilityFocus,
                         )
                         .filoListRow()
                         .id(article.id)
-                        .onAppear { visibleArticleIds.insert(article.id) }
+                        .onAppear { selection.visibleIds.insert(article.id) }
                         .task(id: model.loadMoreError == nil && index >= model.articles.count - 4 ? model.nextCursor : nil) {
                             guard model.loadMoreError == nil, index >= model.articles.count - 4 else { return }
                             Task { await model.loadMore() }
                         }
-                        .onDisappear { visibleArticleIds.remove(article.id) }
+                        .onDisappear { selection.visibleIds.remove(article.id) }
                     }
                     if model.isLoadingMore {
                         FiloSpinner().filoListRow()
@@ -548,30 +542,19 @@ struct SubscriptionDetailScreen: View {
             .background(FiloPalette.background)
             .environment(\.defaultMinListRowHeight, 0)
             .refreshable { await model.refreshFeedAndReload() }
-            .onChange(of: selectedArticleIndex) { _, index in
-                if let index, model.articles.indices.contains(index) {
-                    withAnimation(.easeInOut(duration: 0.15)) { proxy.scrollTo(model.articles[index].id, anchor: .center) }
+            .onChange(of: selection.id) { _, id in
+                // VoiceOver has scrolled to a row it moved to by itself.
+                guard let id, accessibilityFocus != id else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) {
+                    proxy.scrollTo(id, anchor: .center)
                 }
+                accessibilityFocus = id
+            }
+            .onChange(of: accessibilityFocus) { _, id in
+                if let id { selection.select(id, in: model.articles) }
             }
             .onChange(of: scrollToTopToken) { proxy.scrollTo("articles-top", anchor: .top) }
         }
-    }
-
-    private var selectedArticle: ArticleListItem? {
-        guard let index = selectedArticleIndex, model.articles.indices.contains(index) else { return nil }
-        return model.articles[index]
-    }
-
-    private func moveSelection(_ offset: Int) {
-        guard !model.articles.isEmpty else { return }
-        let visible = selectedArticleIndex.map { model.articles.indices.contains($0) && visibleArticleIds.contains(model.articles[$0].id) } ?? false
-        let start = visible ? selectedArticleIndex! : model.articles.firstIndex(where: { visibleArticleIds.contains($0.id) }) ?? 0
-        selectedArticleIndex = min(max(visible ? start + offset : start, 0), model.articles.count - 1)
-    }
-
-    private func openSelected(external: Bool) {
-        guard let article = keyboardArticle() else { return }
-        open(article, external: external)
     }
 
     private func open(_ article: ArticleListItem, external: Bool) {
@@ -580,28 +563,32 @@ struct SubscriptionDetailScreen: View {
         if external || model.openInBrowserByDefault { openURL(url) } else { onOpenArticle(article) }
     }
 
-    private func keyboardArticle() -> ArticleListItem? {
-        guard !model.articles.isEmpty else { return nil }
-        let index = min(selectedArticleIndex ?? 0, model.articles.count - 1)
-        selectedArticleIndex = index
-        return model.articles[index]
+    // Acts on the selected article, or the first one before anything is selected.
+    private func withSelected(_ action: @escaping (ArticleListItem) -> Void) -> () -> Void {
+        { if let article = selection.selectedOrFirst(in: model.articles) { action(article) } }
     }
 
-    private var shortcutButtons: some View {
-        VStack(spacing: 0) {
-            Button("", action: { openSelected(external: false) }).keyboardShortcut(.return, modifiers: [])
-            Button("", action: { openSelected(external: false) }).keyboardShortcut("o", modifiers: [])
-            Button("", action: { openSelected(external: true) }).keyboardShortcut("v", modifiers: [])
-            Button("", action: { if let article = keyboardArticle() { Task { await model.patchState(article.id, isRead: !article.userState.isRead) } } }).keyboardShortcut("m", modifiers: [])
-            Button("", action: { if let article = keyboardArticle() { Task { await model.patchState(article.id, inReadingList: !article.userState.inReadingList) } } }).keyboardShortcut("s", modifiers: [])
-            Button("", action: { if let article = keyboardArticle() { Task { await model.patchState(article.id, isBookmarked: !article.userState.isBookmarked) } } }).keyboardShortcut("b", modifiers: [])
-            Button("", action: { Task { await model.refreshFeedAndReload() } }).keyboardShortcut("r", modifiers: [])
-            Button("", action: { if model.markAllUpToArticleId != nil { showMarkAllConfirm = true } }).keyboardShortcut("a", modifiers: [.shift])
-            Button("", action: { showShortcutHelp = true }).keyboardShortcut("?", modifiers: [])
-        }
-        .frame(width: 1, height: 1)
-        .opacity(0)
-        .accessibilityHidden(true)
+    private var articleCommands: [KeyCommand] {
+        [
+            KeyCommand("J / ↓  次の記事", "j") { selection.move(1, in: model.articles) },
+            KeyCommand("K / ↑  前の記事", "k") { selection.move(-1, in: model.articles) },
+            KeyCommand("Enter / O  記事を開く", .return, action: withSelected { open($0, external: false) }),
+            KeyCommand("Enter / O  記事を開く", "o", action: withSelected { open($0, external: false) }),
+            KeyCommand("V  元記事を開く", "v", action: withSelected { open($0, external: true) }),
+            KeyCommand("M  既読／未読", "m", action: withSelected { article in
+                Task { await model.patchState(article.id, isRead: !article.userState.isRead) }
+            }),
+            KeyCommand("S  リーディングリスト", "s", action: withSelected { article in
+                Task { await model.patchState(article.id, inReadingList: !article.userState.inReadingList) }
+            }),
+            KeyCommand("B  ブックマーク", "b", action: withSelected { article in
+                Task { await model.patchState(article.id, isBookmarked: !article.userState.isBookmarked) }
+            }),
+            KeyCommand("R  更新", "r") { Task { await model.refreshFeedAndReload() } },
+            KeyCommand("Shift+A  すべて既読", "a", modifiers: .shift) {
+                if model.markAllUpToArticleId != nil { showMarkAllConfirm = true }
+            },
+        ]
     }
 
     private var subscriptionActionsMenu: some View {
@@ -667,6 +654,8 @@ struct TagPicker: View {
     let tags: [Tag]
     let selectedIds: [Int]
     var variant: Variant = .icon
+    // The subscription, where the button repeats down a list.
+    var context: String?
     let onToggle: (Int) -> Void
 
     var body: some View {
@@ -694,7 +683,7 @@ struct TagPicker: View {
             }
             .menuActionDismissBehavior(.disabled)
             .tint(FiloPalette.text)
-            .accessibilityLabel(Text(localized: "タグを編集"))
+            .accessibilityLabel(context.map { Text(verbatim: "\(L10n.string("タグを編集")): \($0)") } ?? Text(localized: "タグを編集"))
         }
     }
 }

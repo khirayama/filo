@@ -22,7 +22,7 @@ struct AddFeedScreen: View {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 20) {
                         FiloField(label: "RSS/Atom URL または サイトURL") {
-                            FiloTextField(placeholder: "https://example.com/feed.xml", text: $url, isURL: true) {
+                            FiloTextField(placeholder: "https://example.com/feed.xml", text: $url, isURL: true, focusesOnAppear: true) {
                                 Task { await submit() }
                             }
                         }
@@ -60,6 +60,7 @@ struct AddFeedScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .announces(created.map { "\($0.displayTitle): \(resultMessage($0))" })
         .task {
             tags = (try? await APIClient.shared.listTags()) ?? []
         }
@@ -95,16 +96,10 @@ struct AddFeedScreen: View {
                 default: FiloBadge(label: "初回取得失敗", tone: .danger)
                 }
             }
-            Group {
-                switch subscription.initialFetchStatus {
-                case "ready": Text(localized: "記事の取得が完了しています。")
-                case "fetching": Text(localized: "購読の追加は完了しました。記事を取得しています。")
-                default: Text(L10n.format("購読は作成されましたが、%@", ErrorMessages.initialFetchMessage(for: subscription.initialFetchErrorCode)))
-                }
-            }
-            .filoFont(13)
-            .lineSpacing(4)
-            .foregroundStyle(FiloPalette.muted)
+            Text(resultMessage(subscription))
+                .filoFont(13)
+                .lineSpacing(4)
+                .foregroundStyle(FiloPalette.muted)
             HStack(spacing: 8) {
                 if subscription.initialFetchStatus == "failed" {
                     FiloButton(isRetrying ? "再試行中…" : "再試行") { Task { await retry() } }
@@ -118,6 +113,14 @@ struct AddFeedScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: FiloMetrics.radiusLarge).fill(FiloPalette.surface))
         .overlay(RoundedRectangle(cornerRadius: FiloMetrics.radiusLarge).strokeBorder(FiloPalette.mutedBorder, lineWidth: 1))
+    }
+
+    private func resultMessage(_ subscription: Subscription) -> String {
+        switch subscription.initialFetchStatus {
+        case "ready": return L10n.string("記事の取得が完了しています。")
+        case "fetching": return L10n.string("購読の追加は完了しました。記事を取得しています。")
+        default: return L10n.format("購読は作成されましたが、%@", ErrorMessages.initialFetchMessage(for: subscription.initialFetchErrorCode))
+        }
     }
 
     private func submit() async {

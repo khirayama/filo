@@ -88,6 +88,8 @@ struct AppNavigationView: View {
     @ObservedObject private var languageManager = LanguageManager.shared
     @ObservedObject private var titleTranslations = TitleTranslationStore.shared
     @StateObject private var readingPlayer = ReadingPlayerStore()
+    @State private var showShortcutHelp = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var pendingSharedUrl: String?
     @State private var isProcessingSharedURL = false
@@ -117,9 +119,16 @@ struct AppNavigationView: View {
                     ReadingMiniPlayer(player: readingPlayer)
                 }
             }
+            // The drawer covers the screen; VoiceOver stays in it.
+            .accessibilityHidden(isDrawerOpen)
             .overlay {
                 if !isDesktop { drawer }
             }
+            // The digits stay out of the way of a drawer or a page being typed in.
+            .keyCommands(isDrawerOpen || isTypingInPage ? [] : appCommands)
+        }
+        .sheet(isPresented: $showShortcutHelp) {
+            ShortcutHelpView(reading: readingPlayer.isReadingBrowserVisible)
         }
         .sheet(isPresented: $titleTranslations.isShowingSetup) {
             TitleTranslationSetupView(store: titleTranslations)
@@ -144,12 +153,15 @@ struct AppNavigationView: View {
     private var navigationStack: some View {
         NavigationStack(path: $path) {
             ArticlesScreen(path: $path, model: articlesModel)
+                .environment(\.filoShortcutsBlocked, isDrawerOpen)
                 .onAppear {
                     activeRoute = nil
                     FiloAnalytics.screen("articles")
                 }
                 .navigationDestination(for: AppRoute.self) { route in
                     destination(for: route)
+                        .environment(\.filoShortcutsBlocked, isDrawerOpen)
+                        .environment(\.filoEscape, goBack)
                         .onAppear { if route.isShownInSidebar { activeRoute = route } }
                 }
         }
@@ -215,6 +227,36 @@ struct AppNavigationView: View {
             )
             .onAppear { FiloAnalytics.screen("add_article") }
         }
+    }
+
+    private var isTypingInPage: Bool { readingPlayer.isReadingBrowserVisible && readingPlayer.pageEditing }
+
+    private var appCommands: [KeyCommand] {
+        AppDestination.allCases.map { destination in
+            KeyCommand(destination.label, destination.key) { open(destination) }
+        } + [KeyCommand("?  この一覧", "?") { showShortcutHelp = true }]
+    }
+
+    private func open(_ destination: AppDestination) {
+        switch destination {
+        case .allArticles:
+            articlesModel.selectView()
+            resetToArticles()
+        case .readingList:
+            articlesModel.selectView(readingList: true)
+            resetToArticles()
+        case .bookmarks:
+            articlesModel.selectView(bookmarked: true)
+            resetToArticles()
+        case .subscriptions: navigate(.subscriptions)
+        case .tags: navigate(.tags)
+        case .status: navigate(.status)
+        case .settings: navigate(.settings)
+        }
+    }
+
+    private func goBack() {
+        if !path.isEmpty { path.removeLast() }
     }
 
     private func sidebar(onClose: (() -> Void)?) -> some View {
@@ -284,11 +326,13 @@ struct AppNavigationView: View {
                         )
                         .transition(.move(edge: .leading))
                         .accessibilityAddTraits(.isModal)
+                        .accessibilityAction(.escape, closeDrawer)
                 }
             }
             .frame(width: width, height: proxy.size.height, alignment: .leading)
         }
-        .animation(.timingCurve(0.32, 0.72, 0, 1, duration: 0.2), value: isDrawerOpen)
+        .animation(reduceMotion ? nil : .timingCurve(0.32, 0.72, 0, 1, duration: 0.2), value: isDrawerOpen)
+        .onChange(of: isDrawerOpen) { AccessibilityNotification.ScreenChanged().post() }
     }
 
     private func openDrawer() {
