@@ -1,0 +1,5 @@
+options:
+  xcodeprojPath: Filo.xcodeproj
+  prefix: Acknowledgements
+  addVersionNumbers: true
+  singlePage: true

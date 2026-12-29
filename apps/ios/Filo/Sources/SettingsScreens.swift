@@ -11,6 +11,7 @@ struct SettingsScreen: View {
     @State private var exportedFileURL: URL?
     @State private var accountEmail = ""
     @State private var accountSheet: AccountSheet?
+    @State private var licenseSheet: LicenseSheet?
     @State private var deletionToken: String?
     @State private var navigateToDeletion = false
     @State private var pollTask: Task<Void, Never>?
@@ -40,6 +41,15 @@ struct SettingsScreen: View {
                         translationSection(settings)
                         opmlSection
                         ApiTokensSection(created: $createdToken)
+                        section("法的情報") {
+                            FiloCardRow {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    FiloButton("オープンソースライセンス") { licenseSheet = .openSource }
+                                    FiloButton("同梱アセット") { licenseSheet = .bundledAssets }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                        }
                         section("アカウント操作") {
                             FiloCardRow {
                                 FiloButton("サインアウト") { BetterAuth.shared.signOut() }
@@ -74,6 +84,7 @@ struct SettingsScreen: View {
         }
         .announces(importMessage)
         .sheet(isPresented: $showShortcutHelp) { ShortcutHelpView() }
+        .sheet(item: $licenseSheet) { LicensesSheet(kind: $0) }
         .sheet(item: $accountSheet) { sheet in
             switch sheet {
             case .email: EmailChangeSheet()

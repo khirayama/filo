@@ -312,6 +312,9 @@
 "変更中…" = "Cambiando…";
 "パスワードを変更しました。" = "Se ha cambiado la contraseña.";
 "表示" = "Visualización";
+"法的情報" = "Información legal";
+"オープンソースライセンス" = "Licencias de código abierto";
+"同梱アセット" = "Recursos incluidos";
 "アカウントを削除しますか？" = "¿Eliminar tu cuenta?";
 "この操作は取り消せません。確認のため、現在のパスワードを入力してください。" = "Esta acción no se puede deshacer. Introduce tu contraseña actual para confirmar.";
 "現在のパスワードが正しくありません。" = "La contraseña actual no es correcta.";
@@ -320,6 +323,7 @@
 "パスワードが一致しません。" = "Las contraseñas no coinciden.";
 "現在のメールアドレスと同じです。" = "Ya es tu correo electrónico actual.";
 "削除中…" = "Eliminando…";
+"ライセンス情報を読み込めませんでした。" = "No se pudo cargar la información de licencias.";
 "キーボードショートカット" = "Atajos de teclado";
 "記事一覧" = "Lista de artículos";
 "すべての画面" = "Todas las pantallas";

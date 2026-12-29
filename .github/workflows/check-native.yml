@@ -2,9 +2,9 @@ name: Native checks
 
 on:
   push:
-    paths: ["apps/ios/**", "apps/android/**", ".github/ci/**", ".github/workflows/check-native.yml"]
+    paths: ["apps/ios/**", "apps/android/**", "shared/**", ".github/ci/**", ".github/workflows/check-native.yml"]
   pull_request:
-    paths: ["apps/ios/**", "apps/android/**", ".github/ci/**", ".github/workflows/check-native.yml"]
+    paths: ["apps/ios/**", "apps/android/**", "shared/**", ".github/ci/**", ".github/workflows/check-native.yml"]
   workflow_dispatch:
 
 permissions:

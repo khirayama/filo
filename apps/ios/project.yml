@@ -3,6 +3,9 @@ packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     exactVersion: 11.15.0
+  LicensePlist:
+    url: https://github.com/mono0926/LicensePlist
+    from: "3.28.3"
 options:
   developmentLanguage: ja
   deploymentTarget:
@@ -27,6 +30,8 @@ targets:
       - path: Filo/Sources
       - path: Filo/Resources
         buildPhase: resources
+      - path: ../../shared/licenses/manual-licenses.json
+        buildPhase: resources
       - path: GoogleService-Info.plist
         buildPhase: resources
       - path: LocalSecrets.plist
@@ -44,6 +49,10 @@ targets:
       - target: FiloShare
       - package: Firebase
         product: FirebaseAnalytics
+    # Lists the licenses of the packages, set up in license_plist.yml.
+    buildToolPlugins:
+      - plugin: LicensePlistBuildTool
+        package: LicensePlist
     scheme:
       testTargets:
         - FiloTests
